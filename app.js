@@ -34,12 +34,20 @@ function render(){
  $('edit').disabled=$('del').disabled=!selected||busy
  $('add').disabled=busy
  const rows=items.filter(x=>x.bucket===page)
- if(page)rows.sort((a,b)=>(a.due||'z').localeCompare(b.due||'z'))
+ rows.sort((a,b)=>position(a)-position(b))
  $('count').textContent=rows.length+' '+(rows.length===1?'entry':'entries')+'  •  '+rows.filter(x=>x.done).length+' completed'
  const list=$('list')
  list.replaceChildren()
+ document.querySelector('.labels').hidden=!!page
+ list.classList.toggle('calendar',!!page)
+ tabs.forEach((tab,i)=>target(tab,x=>move(x,i,i?x.due||today():x.due)))
+ list.ondragover=list.ondrop=null
+ if(page)return calendar(list,rows)
+ target(list,x=>move(x,0,x.due))
  if(!rows.length)list.innerHTML='<div class="empty">'+icon(page?'calendar':'inbox')+'<strong>'+(page?'Nothing scheduled':'Your inbox is empty')+'</strong>Click Add entry to get started.</div>'
- for(const x of rows){
+ for(const x of rows)appendEntry(list,x)
+}
+function appendEntry(list,x){
   const row=document.createElement('div')
   row.className='row'+(selected===x?' selected':'')
   row.tabIndex=0
@@ -61,8 +69,15 @@ function render(){
   }
   row.ondblclick=()=>openEntry(x)
   row.onkeydown=e=>{if(e.key==='Enter')openEntry(x)}
+  row.draggable=true
+  row.ondragstart=e=>{
+   dragged=x
+   e.dataTransfer.setData('text/plain',x.title)
+   e.dataTransfer.effectAllowed='move'
+  }
+  row.ondragend=clearDrag
+  target(row,(source,e)=>move(source,x.bucket,x.bucket?x.due:source.due,x,e.clientY>row.getBoundingClientRect().top+row.offsetHeight/2))
   list.append(row)
- }
 }
 async function request(method='GET',data,id){
  if(busy)return
@@ -85,34 +100,163 @@ async function request(method='GET',data,id){
    if(!result.length)throw Error('Entry changed. Refresh the page.')
    items=items.filter(x=>x.id!==id)
    if(method!=='DELETE')items.unshift(result[0])
-   if($('entry').open){page=result[0].bucket;$('entry').close()}
+   if($('entry').open)showDestination(result[0])
   }
   selected=method==='GET'||method==='DELETE'?null:result[0]
   $('mode').textContent='Saved in Supabase'
+  return true
  }catch(e){
   $('mode').textContent='Connection error'
   alert('Could not '+(method==='GET'?'load entries':'save changes')+'. '+e.message+' Please retry.')
  }finally{busy=false;render()}
 }
-function openEntry(x){
+const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+const today=()=>iso(new Date())
+let month=new Date(),dragged
+function showDestination(x){
+ page=x.bucket
+ if(page&&x.due)month=new Date(x.due+'T12:00')
+}
+function calendar(list,rows){
+ const year=month.getFullYear(),m=month.getMonth()
+ const start=new Date(year,m,1).getDay()
+ const weeks=Math.ceil((start+new Date(year,m+1,0).getDate())/7)
+ list.innerHTML='<div class="month"><button aria-label="Previous month">◀</button><strong></strong><button aria-label="Next month">▶</button><button>Today</button></div><div class="grid"></div>'
+ list.querySelector('strong').textContent=month.toLocaleDateString('en-US',{month:'long',year:'numeric'})
+ list.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
+  month=i===2?new Date():new Date(year,m+(i?1:-1),1)
+  selected=null
+  render()
+ })
+ list.querySelectorAll('.month button').forEach((button,i)=>{
+  button.title=i===2?'Jump or drop here for today':'Drop here to move to the same day of this month'
+  target(button,x=>{
+   const day=x.due?Number(x.due.slice(-2)):new Date().getDate()
+   const dest=m+(i?1:-1)
+   move(x,1,i===2?today():iso(new Date(year,dest,Math.min(day,new Date(year,dest+1,0).getDate()))))
+  })
+ })
+ const grid=list.querySelector('.grid')
+ grid.style.setProperty('--weeks',weeks)
+ for(const d of ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'])grid.innerHTML+='<b>'+d+'</b>'
+ for(let i=0;i<weeks*7;i++){
+  const d=new Date(year,m,i-start+1),key=iso(d)
+  const cell=document.createElement('div')
+  cell.className='day'+(d.getMonth()===m?'':' out')+(key===today()?' current':'')
+  cell.dataset.date=key
+  cell.innerHTML='<button aria-label="Add entry on '+key+'">'+d.getDate()+'</button>'
+  cell.onclick=e=>{if(!e.target.closest('.row'))openEntry(null,key)}
+  target(cell,x=>move(x,1,key))
+  for(const x of rows.filter(x=>x.due===key))appendEntry(cell,x)
+  grid.append(cell)
+ }
+ for(const [label,bucket,group] of [['Undated',1,rows.filter(x=>!x.due)],['Inbox',0,items.filter(x=>!x.bucket).sort((a,b)=>position(a)-position(b))]]){
+  if(!group.length&&bucket)continue
+  const tray=document.createElement('div')
+  tray.style.cssText='max-height:104px;overflow:auto;flex:none;padding:6px;background:#eee;font-size:13px'
+  tray.textContent=label+(bucket?'':' · Drag entries onto a day')
+  target(tray,x=>move(x,bucket,bucket?null:x.due))
+  for(const x of group)appendEntry(tray,x)
+  list.append(tray)
+ }
+}
+function clearDrag(){
+ dragged=null
+ document.querySelectorAll('.over').forEach(el=>el.classList.remove('over'))
+}
+function target(el,action){
+ el.ondragover=e=>{
+  if(!dragged||busy)return
+  e.preventDefault()
+  e.stopPropagation()
+  document.querySelector('.over')?.classList.remove('over')
+  el.classList.add('over')
+ }
+ el.ondragleave=()=>el.classList.remove('over')
+ el.ondrop=e=>{
+  if(!dragged||busy)return
+  e.preventDefault()
+  e.stopPropagation()
+  const source=dragged
+  clearDrag()
+  action(source,e)
+ }
+}
+const position=x=>x.sort_position??-Date.parse(x.created)/1000
+async function move(x,bucket,due,anchor,after){
+ if(anchor===x)return
+ const group=items.filter(y=>y!==x&&y.bucket===bucket&&(!bucket||y.due===due)).sort((a,b)=>position(a)-position(b))
+ const index=anchor?group.indexOf(anchor)+Number(after):group.length
+ const left=group[index-1],right=group[index]
+ const sort_position=left&&right?(position(left)+position(right))/2:left?position(left)+1024:right?position(right)-1024:0
+ if(await request('PATCH',{bucket,due,sort_position},x.id)){
+  showDestination({bucket,due})
+  render()
+ }
+}
+const form=document.querySelector('form')
+let timer,dirty,saving,closing,draftId
+function openEntry(x,date=today()){
  if(busy)return
  editing=x
+ draftId=x?.id||crypto.randomUUID()
+ dirty=closing=false
  $('caption').textContent=x?'Edit entry':'Add entry'
  $('title').value=x?.title||''
  $('notes').value=x?.notes||''
  $('bucket').selectedIndex=x?.bucket??page
- $('due').value=x?.due||''
+ $('due').value=x?x.due||'':date
+ $('status').textContent='Changes save automatically'
  $('entry').showModal()
 }
 $('add').onclick=()=>openEntry()
 $('edit').onclick=()=>openEntry(selected)
 $('del').onclick=()=>{if(confirm('Delete “'+selected.title+'”?'))request('DELETE',undefined,selected.id)}
-document.querySelector('form').onsubmit=e=>{
- e.preventDefault()
- const title=$('title').value.trim()
- if(!title)return $('title').focus()
- const data={title,notes:$('notes').value,bucket:$('bucket').selectedIndex,due:$('due').value||null}
- if(editing)request('PATCH',data,editing.id)
- else request('POST',{...data,workspace,id:crypto.randomUUID()})
+form.oninput=()=>{
+ dirty=true
+ $('status').textContent='Editing…'
+ clearTimeout(timer)
+ timer=setTimeout(flush,400)
 }
+form.onchange=()=>flush()
+async function flush(){
+ clearTimeout(timer)
+ if(saving)return
+ if(dirty){
+  const title=$('title').value.trim()
+  if(!title){
+   $('status').textContent='Enter a title to save'
+   if(closing)$('title').focus()
+   closing=false
+   return
+  }
+  dirty=false
+  saving=true
+  $('status').textContent='Saving…'
+  const data={title,notes:$('notes').value,bucket:$('bucket').selectedIndex,due:$('due').value||null}
+  const ok=editing?await request('PATCH',data,draftId):await request('POST',{...data,workspace,id:draftId})
+  saving=false
+  if(!ok){
+   dirty=true
+   closing=false
+   $('status').textContent='Not saved. Click Done to retry.'
+   return
+  }
+  editing=selected
+  $('status').textContent='Saved'
+  if(dirty)return flush()
+ }
+ if(closing)$('entry').close()
+}
+function finish(e){
+ e.preventDefault()
+ if(!editing&&!saving&&!$('title').value.trim()&&!$('notes').value.trim())dirty=false
+ closing=true
+ flush()
+}
+form.noValidate=true
+form.onsubmit=finish
+$('entry').oncancel=finish
+$('entry').onclick=e=>{if(e.target===$('entry'))finish(e)}
+window.onbeforeunload=e=>{if(dirty||saving||busy){e.preventDefault();e.returnValue=true}}
 request()

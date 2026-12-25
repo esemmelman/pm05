@@ -32,6 +32,26 @@ dialog{padding:5px;width:min(410px,94vw)}dialog::backdrop{background:#00333355}
 form{padding:15px;display:grid;gap:14px}input,textarea,select{font:inherit;padding:7px;border:none;width:100%;margin-top:5px}input[type=checkbox]{width:17px;height:17px;margin:0;box-shadow:none;accent-color:navy}.actions{justify-content:end}
 main.full{width:100%;height:100dvh}
 @media(max-width:680px){main{width:100%;height:100dvh}section{flex-direction:column;padding:8px;gap:10px}aside{width:100%}aside .sunken{display:flex;flex:auto}article{min-height:0}nav{gap:4px;padding:6px 0}button{padding:8px;font-size:13px}footer span:last-child{display:none}.row time{width:94px}.labels{grid-template-columns:1fr 116px}}
+.labels[hidden]{display:none}
+#list.calendar{height:100%;display:flex;flex-direction:column}
+.month{display:flex;gap:5px;align-items:center;padding:5px;background:#d4d0c8}
+.month strong{flex:1;text-align:center}
+.month button{padding:5px 10px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:25px repeat(var(--weeks),minmax(72px,1fr));flex:1;background:#bbb;gap:1px}
+.grid>b{text-align:center;background:#eee;padding:4px;font-size:13px}
+.day{background:white;overflow:auto;padding:3px;font-size:13px}
+.day.out{background:#f1f1f1;color:#777}
+.day.current{background:#fff6cb;box-shadow:inset 0 0 0 2px #004597}
+.day>button{background:transparent;box-shadow:none;padding:3px 5px;color:inherit;font-weight:bold}
+.day>button:hover{background:navy;color:white}
+.row{cursor:grab}
+.calendar .row{font-size:12px;gap:4px;padding:4px;background:#dceafe;color:#102650;border-left:3px solid #2464ae;margin-bottom:2px}
+.calendar .row.selected{background:navy;color:white}
+.calendar time{display:none}
+.calendar input[type=checkbox]{width:13px;height:13px;flex:none}
+.over{outline:3px dashed #008481!important;outline-offset:-3px}
+#status{margin-right:auto}
+@media(max-width:680px){.grid,.month{min-width:540px}.calendar .row{font-size:11px}}
 </style>
 <main>
 <header><i data-icon="folder"></i>Project Manager<button class="cap" title="Toggle maximize" onclick="document.querySelector('main').classList.toggle('full')">▣</button></header>
@@ -55,7 +75,7 @@ main.full{width:100%;height:100dvh}
 <label>Notes<textarea id="notes" rows="3"></textarea></label>
 <label>List<select id="bucket"><option>Inbox</option><option>One offs</option></select></label>
 <label>Due date<input type="date" id="due"></label>
-<div class="actions"><button>Save</button><button type="button" onclick="this.closest('dialog').close()">Cancel</button></div>
+<div class="actions"><small id="status" role="status"></small><button type="submit">Done</button></div>
 </form></dialog>
-<script src="app.js"></script>
+<script src="app.js?v=2"></script>
 </html>
