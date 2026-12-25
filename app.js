@@ -21,15 +21,31 @@ const tabs=[...document.querySelectorAll('aside button')]
 $('today').textContent=new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})
 $('account').hidden=false
 $('account').style.display='flex'
-$('account').textContent='Private link'
-$('account').onclick=()=>prompt('Save this link to open your workspace on another device. Anyone with it can view and edit your entries.',location.href.split('#')[0]+'#'+workspace)
+
+$('account').textContent='Sync devices'
+$('account').onclick=()=>{
+ const link=location.origin+location.pathname+'#'+workspace
+ const qr=qrcode(0,'M')
+ qr.addData(link)
+ qr.make()
+ $('qr').innerHTML=qr.createSvgTag(5,20)
+ $('copy').textContent='Copy private link'
+ $('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(link);$('copy').textContent='Copied'}
+  catch{prompt('Private workspace link',link)}
+ }
+ $('pair').showModal()
+}
+window.addEventListener('hashchange',()=>{if(location.hash)location.reload()})
 function render(){
  tabs.forEach((t,i)=>{
   t.classList.toggle('active',page===i)
   t.setAttribute('aria-selected',page===i)
   t.querySelector('span').textContent=items.filter(x=>x.bucket===i).length
-  t.onclick=()=>{page=i;selected=null;render()}
+  t.onclick=()=>{if(i&&recognition)recognition.stop();page=i;selected=null;render()}
  })
+ $('quick').hidden=!!page
+ $('send').disabled=busy||!!recognition
  $('heading').textContent=page?'Calendar':'Inbox'
  $('edit').disabled=$('del').disabled=!selected||busy
  $('add').disabled=busy
@@ -44,7 +60,7 @@ function render(){
  list.ondragover=list.ondrop=null
  if(page)return calendar(list,rows)
  target(list,x=>move(x,0,x.due))
- if(!rows.length)list.innerHTML='<div class="empty">'+icon(page?'calendar':'inbox')+'<strong>'+(page?'Nothing scheduled':'Your inbox is empty')+'</strong>Click Add entry to get started.</div>'
+ if(!rows.length)list.innerHTML='<div class="empty">'+icon(page?'calendar':'inbox')+'<strong>'+(page?'Nothing scheduled':'Your inbox is empty')+'</strong>Type above or tap the microphone.</div>'
  for(const x of rows)appendEntry(list,x)
 }
 function appendEntry(list,x){
@@ -81,20 +97,12 @@ function appendEntry(list,x){
 }
 async function request(method='GET',data,id){
  if(busy)return
+ generation++
  busy=true
  $('mode').textContent='Connecting…'
  render()
  try{
-  let result=[],offset=0
-  do{
-   const url=endpoint+(id?'?id=eq.'+id:method==='GET'?'?order=created.desc,id&limit=500&offset='+offset:'')
-   const r=await fetch(url,{method,headers,body:JSON.stringify(data),signal:AbortSignal.timeout(15000)})
-   if(!r.ok)throw Error(r.status)
-   const batch=await r.json()
-   result.push(...batch)
-   if(method!=='GET'||batch.length<500)break
-   offset+=500
-  }while(true)
+  const result=await transfer(method,data,id)
   if(method==='GET')items=result
   else{
    if(!result.length)throw Error('Entry changed. Refresh the page.')
@@ -194,7 +202,7 @@ async function move(x,bucket,due,anchor,after){
   render()
  }
 }
-const form=document.querySelector('form')
+const form=document.querySelector('#entry form')
 let timer,dirty,saving,closing,draftId
 function openEntry(x,date=today()){
  if(busy)return
@@ -234,7 +242,8 @@ async function flush(){
   saving=true
   $('status').textContent='Saving…'
   const data={title,notes:$('notes').value,bucket:$('bucket').selectedIndex,due:$('due').value||null}
-  const ok=editing?await request('PATCH',data,draftId):await request('POST',{...data,workspace,id:draftId})
+  const changed=Object.fromEntries(Object.entries(data).filter(([key,value])=>value!==editing?.[key]))
+  const ok=editing?await request('PATCH',changed,draftId):await request('POST',{...data,workspace,id:draftId})
   saving=false
   if(!ok){
    dirty=true
@@ -259,4 +268,113 @@ form.onsubmit=finish
 $('entry').oncancel=finish
 $('entry').onclick=e=>{if(e.target===$('entry'))finish(e)}
 window.onbeforeunload=e=>{if(dirty||saving||busy){e.preventDefault();e.returnValue=true}}
+
+async function transfer(method,data,id){
+  let result=[],offset=0
+  do{
+   const url=endpoint+(id?'?id=eq.'+id:method==='GET'?'?order=created.desc,id&limit=500&offset='+offset:'')
+   const r=await fetch(url,{cache:"no-store",method,headers,body:JSON.stringify(data),signal:AbortSignal.timeout(15000)})
+   if(!r.ok)throw Error(r.status)
+   const batch=await r.json()
+   result.push(...batch)
+   if(method!=='GET'||batch.length<500)break
+   offset+=500
+  }while(true)
+  return result
+}
+let generation=0,polling=false,recognition=null
+const blocked=()=>busy||dragged||document.hidden||$('entry').open
+async function sync(){
+ if(blocked()||polling)return
+ polling=true
+ const version=generation
+ try{
+  const latest=await transfer('GET')
+  if(version!==generation||blocked())return
+  const current=new Map(items.map(x=>[x.id,JSON.stringify(x)]))
+  if(latest.length!==items.length||latest.some(x=>current.get(x.id)!==JSON.stringify(x))){
+   items=latest
+   selected=items.find(x=>x.id===selected?.id)
+   const scroll=$('list').scrollTop
+   render()
+   $('list').scrollTop=scroll
+  }
+  $('mode').textContent='Synced'
+ }catch{
+  if(version===generation)$('mode').textContent='Offline · retrying'
+ }finally{polling=false}
+}
+setInterval(sync,3000)
+document.addEventListener('visibilitychange',sync)
+window.addEventListener('online',sync)
+window.addEventListener('focus',sync)
+$('entry').addEventListener('close',sync)
+
+const capture=$('capture'),hint=$('hint'),mic=$('mic')
+function parseEntry(value){
+ const text=value.trim()
+ const match=text.match(/^(.+?)\s+(?:(?:on|by|due)\s+)?(today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday)[.!?]?$/i)
+ if(!match)return {title:text,due:today()}
+ const date=new Date()
+ const day=match[2].toLowerCase()
+ const index=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'].indexOf(day)
+ const offset=day==='today'?0:day==='tomorrow'?1:(index-date.getDay()+7)%7||7
+ date.setDate(date.getDate()+offset)
+ return {title:match[1].trim(),due:iso(date)}
+}
+function preview(){
+ const {title,due}=parseEntry(capture.value)
+ hint.textContent=title?'Due '+due+' · Press Enter or tap Add':''
+}
+capture.oninput=preview
+$('quick').onsubmit=async e=>{
+ e.preventDefault()
+ if(busy||recognition)return
+ const raw=capture.value
+ const {title,due}=parseEntry(raw)
+ if(!title)return capture.focus()
+ if(title.length>200){hint.textContent='Shorten the entry to 200 characters.';return}
+ const ok=await request('POST',{title,due,workspace,id:crypto.randomUUID(),bucket:0})
+ if(ok&&capture.value===raw){
+  capture.value=''
+  hint.textContent=''
+  $('list').scrollTop=0
+  if(!page&&!$('entry').open)capture.focus()
+ }
+}
+mic.onclick=()=>{
+ if(recognition){recognition.stop();return}
+ const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
+ if(!Speech){
+  hint.textContent='Use the microphone on your keyboard to dictate here.'
+  capture.focus()
+  return
+ }
+ const prefix=capture.value.trim()
+ const speech=new Speech()
+ speech.lang='en-US'
+ speech.continuous=false
+ speech.interimResults=true
+ recognition=speech
+ mic.setAttribute('aria-pressed','true')
+ $('send').disabled=true
+ capture.readOnly=true
+ hint.textContent='Listening… Try “Call Sam tomorrow”. Tap the mic to stop.'
+ let error=''
+ speech.onresult=e=>{
+  capture.value=[prefix,...Array.from(e.results,r=>r[0].transcript.trim())].filter(Boolean).join(' ')
+ }
+ speech.onerror=e=>{
+  error=e.error==='not-allowed'?'Allow microphone access or use keyboard dictation.':'Could not hear you. Try again or use keyboard dictation.'
+ }
+ speech.onend=()=>{
+  recognition=null
+  capture.readOnly=false
+  $('send').disabled=busy
+  mic.setAttribute('aria-pressed','false')
+  preview()
+  if(error)hint.textContent=error
+ }
+ try{speech.start()}catch{error='Use your keyboard microphone or type here.';speech.onend()}
+}
 request()
