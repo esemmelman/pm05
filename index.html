@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project Manager</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#008481;color:#171717;font:15px Tahoma,Arial,sans-serif;display:grid;place-items:center;min-height:100dvh}
+main,button,dialog,.cap{background:#d4d0c8;border:0;box-shadow:inset 1px 1px #fff,inset -1px -1px #111,inset 2px 2px #eee,inset -2px -2px #808080}
+main{width:min(1080px,94vw);height:min(700px,89dvh);min-height:420px;padding:5px;display:flex;flex-direction:column;filter:drop-shadow(5px 6px #00484780)}
+header,nav,footer,section,.row,button,.actions{display:flex;align-items:center;gap:7px}
+header{background:linear-gradient(90deg,#000080,#1084d0);color:white;font-weight:bold;padding:5px 6px;min-height:34px}
+button,.cap{font:inherit;color:black;padding:8px 15px;justify-content:center;cursor:pointer;border-radius:0}
+button:active,.sunken,input,textarea,select{box-shadow:inset 1px 1px #777,inset -1px -1px white,inset 2px 2px #222,inset -2px -2px #eee}
+button:disabled{color:#777;text-shadow:1px 1px white;cursor:default}button:disabled svg{filter:grayscale(1);opacity:.45}
+button:focus-visible{outline:1px dotted black;outline-offset:-5px}
+.cap{margin-left:auto;padding:1px 6px;font-weight:bold}
+nav{padding:10px 7px;border-bottom:2px groove white;flex-wrap:wrap}
+.push{margin-left:auto}section{flex:1;min-height:0;align-items:stretch;gap:14px;padding:15px 10px 12px}
+aside,article{display:flex;flex-direction:column;min-width:0}aside{width:23%}article{flex:1}
+h2{margin:0 0 9px;font-size:17px}
+.sunken{background:white;padding:3px;overflow:auto;flex:1}
+aside button,.row{box-shadow:none;width:100%;justify-content:start;background:white;padding:11px;gap:10px}
+.active,.selected{background:#000080;color:white}
+aside span{margin-left:auto;font-size:13px}
+svg{width:20px;height:20px;flex:none}
+.labels{display:grid;grid-template-columns:1fr 130px;background:#d4d0c8;font-size:14px}
+.labels div{border:2px outset #eee;padding:6px 10px}
+#list{height:calc(100% - 32px);overflow:auto}
+.empty{display:grid;place-content:center;justify-items:center;height:100%;gap:9px;color:#555;font-size:14px;text-align:center}
+.empty svg{width:86px;height:86px;margin-bottom:6px}.empty strong{font-size:19px;color:#242424}
+.row{cursor:pointer;border-bottom:1px solid #eee}.row span{flex:1;overflow-wrap:anywhere}.row time{width:108px;font-size:14px}.done{text-decoration:line-through;opacity:.7}
+footer{gap:4px;margin:0 3px 3px;font-size:13px}footer span{padding:4px 8px;border:2px inset #eee}footer span:first-child{flex:1}
+dialog{padding:5px;width:min(410px,94vw)}dialog::backdrop{background:#00333355}
+form{padding:15px;display:grid;gap:14px}input,textarea,select{font:inherit;padding:7px;border:none;width:100%;margin-top:5px}input[type=checkbox]{width:17px;height:17px;margin:0;box-shadow:none;accent-color:navy}.actions{justify-content:end}
+main.full{width:100%;height:100dvh}
+@media(max-width:680px){main{width:100%;height:100dvh}section{flex-direction:column;padding:8px;gap:10px}aside{width:100%}aside .sunken{display:flex;flex:auto}article{min-height:0}nav{gap:4px;padding:6px 0}button{padding:8px;font-size:13px}footer span:last-child{display:none}.row time{width:94px}.labels{grid-template-columns:1fr 116px}}
+</style>
+<main>
+<header><i data-icon="folder"></i>Project Manager<button class="cap" title="Toggle maximize" onclick="document.querySelector('main').classList.toggle('full')">▣</button></header>
+<nav>
+<button id="add"><i data-icon="add"></i>Add entry</button>
+<button id="edit"><i data-icon="edit"></i>Edit</button>
+<button id="del"><i data-icon="del"></i>Delete</button>
+<button class="push" id="account" hidden style="display:none">Sign in</button>
+</nav>
+<section>
+<aside><h2>Lists</h2><div class="sunken" role="listbox" aria-label="Lists">
+<button role="option" data-icon="inbox">Inbox<span></span></button>
+<button role="option" data-icon="calendar">One offs<span></span></button>
+</div></aside>
+<article><h2 id="heading">Inbox</h2><div class="sunken"><div class="labels"><div>Entry</div><div>Due date</div></div><div id="list"></div></div></article>
+</section>
+<footer><span id="count"></span><span id="mode">Saved in this browser</span><span id="today"></span></footer>
+</main>
+<dialog id="entry"><header id="caption"></header><form>
+<label>Entry<input id="title" required maxlength="200" autofocus></label>
+<label>Notes<textarea id="notes" rows="3"></textarea></label>
+<label>List<select id="bucket"><option>Inbox</option><option>One offs</option></select></label>
+<label>Due date<input type="date" id="due"></label>
+<div class="actions"><button>Save</button><button type="button" onclick="this.closest('dialog').close()">Cancel</button></div>
+</form></dialog>
+<script src="app.js"></script>
+</html>
