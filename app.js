@@ -215,7 +215,7 @@ function render(){
  $('docs').disabled=busy||!canAdd
  $('docs').title=canAdd?'':'Select a project to open Docs'
  $('docs').setAttribute('aria-pressed',docsOpen)
- $('edit').disabled=$('del').disabled=!selected||busy
+ $('del').disabled=busy||noteSaving
  $('add').disabled=busy||!canAdd
  const rows=entries(page)
  rows.sort((a,b)=>position(a)-position(b))
@@ -232,33 +232,16 @@ function render(){
  if(!rows.length)list.innerHTML='<div class="empty">'+icon(page?'calendar':'inbox')+'<strong>'+(page?'This project is empty':'Your inbox is empty')+'</strong>'+(canAdd?'Tap above to speak. Tap again to cancel.':'Select a project to add a task.')+'</div>'
  for(const x of rows)appendEntry(list,x)
 }
+const taskTitle=text=>text.replace(/\p{L}/u,letter=>letter.toUpperCase())
 function appendEntry(list,x){
   const row=document.createElement('div')
   row.className='row'+(selected===x?' selected':'')
   row.tabIndex=0
   row.innerHTML='<input type="checkbox" aria-label="Completed"><span></span><time></time>'
   const [check,name,date]=row.children
-  name.textContent=x.title
+  name.textContent=taskTitle(x.title)
   name.classList.toggle('done',x.done)
   row.title=x.notes
-  const notes=document.createElement('button')
-  notes.className='noteButton'
-  const count=taskNotes(x).length
-  notes.textContent='Edit'
-  notes.title=count+' notes'
-  notes.setAttribute('aria-label','Edit '+x.title)
-  notes.disabled=busy
-  notes.onclick=e=>{e.stopPropagation();openEntry(x)}
-  notes.ondblclick=notes.onkeydown=e=>e.stopPropagation()
-  row.insertBefore(notes,date)
-  const remove=document.createElement('button')
-  remove.className='deleteTask'
-  remove.textContent='Delete'
-  remove.setAttribute('aria-label','Delete task '+x.title)
-  remove.disabled=busy
-  remove.onclick=e=>{e.stopPropagation();deleteTask(x)}
-  remove.ondblclick=remove.onkeydown=e=>e.stopPropagation()
-  row.insertBefore(remove,date)
   date.textContent=x.due?new Date(x.due+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'—'
   check.checked=x.done
   check.disabled=busy
@@ -268,14 +251,13 @@ function appendEntry(list,x){
    selected=x
    list.querySelector('.selected')?.classList.remove('selected')
    row.classList.add('selected')
-   $('edit').disabled=$('del').disabled=busy
    openEntry(x)
   }
   row.onkeydown=e=>{if(e.key==='Enter')openEntry(x)}
   row.draggable=true
   row.ondragstart=e=>{
    dragged=x
-   e.dataTransfer.setData('text/plain',x.title)
+   e.dataTransfer.setData('text/plain',taskTitle(x.title))
    e.dataTransfer.effectAllowed='move'
   }
   row.ondragend=clearDrag
@@ -311,6 +293,7 @@ async function saveNote(){
  const body=noteText.value.trim()
  if(!body||noteSaving)return
  noteSaving=true
+ $('del').disabled=true
  noteText.readOnly=$('saveNote').disabled=true
  $('noteMessage').textContent='Saving…'
  try{
@@ -331,6 +314,7 @@ async function saveNote(){
   $('noteMessage').textContent='Could not save. Try again.'
  }finally{
   noteSaving=noteText.readOnly=false
+  $('del').disabled=busy
   renderNotes()
   noteText.focus()
  }
@@ -489,7 +473,8 @@ function openEntry(x,date=today()){
  draftId=x?.id||crypto.randomUUID()
  dirty=closing=false
  $('caption').textContent=x?'Edit entry':'Add entry'
- $('title').value=x?.title||''
+ $('del').hidden=!x
+ $('title').value=taskTitle(x?.title||'')
  $('notes').value=x?.notes||''
  $('originalNote').hidden=!x?.notes?.trim()
  noteTaskId=draftId
@@ -505,14 +490,19 @@ function openEntry(x,date=today()){
  $('entry').showModal()
 }
 $('add').onclick=()=>openEntry()
-$('edit').onclick=()=>openEntry(selected)
-function deleteTask(task){
- if(!task||task.is_document||task.is_project||busy)return
- if(confirm('Delete “'+task.title+'” and all its notes? This cannot be undone.')){
-  request('DELETE',undefined,task.id)
- }
+$('del').onclick=async()=>{
+ if(!editing||busy||saving||noteSaving)return
+ if(!confirm('Delete “'+taskTitle(editing.title)+'” and all its notes? This cannot be undone.'))return
+ clearTimeout(timer)
+ form.inert=true
+ try{
+  if(await request('DELETE',undefined,editing.id)){
+   dirty=false
+   noteText.value=''
+   $('entry').close()
+  }
+ }finally{form.inert=false}
 }
-$('del').onclick=()=>deleteTask(selected)
 form.oninput=e=>{
  if(e.target===noteText){$('noteMessage').textContent='';return}
  dirty=true
@@ -535,7 +525,7 @@ async function flush(){
   dirty=false
   saving=true
   $('status').textContent='Saving…'
-  const data={title,notes:$('notes').value,...destination($('bucket').selectedIndex<2?$('bucket').selectedIndex:$('bucket').value),due:$('due').value||null}
+  const data={title:taskTitle(title),notes:$('notes').value,...destination($('bucket').selectedIndex<2?$('bucket').selectedIndex:$('bucket').value),due:$('due').value||null}
   const changed=Object.fromEntries(Object.entries(data).filter(([key,value])=>value!==editing?.[key]))
   const ok=editing?await request('PATCH',changed,draftId):await request('POST',{...data,workspace,id:draftId})
   saving=false
@@ -546,6 +536,7 @@ async function flush(){
    return
   }
   editing=selected
+  $('del').hidden=false
   $('bucket').disabled=false
   renderNotes()
   $('status').textContent='Saved'
@@ -564,7 +555,7 @@ async function flush(){
 }
 function finish(e){
  e.preventDefault()
- if(noteSaving)return
+ if(noteSaving||form.inert)return
  if(!editing&&!saving&&!$('title').value.trim()&&!$('notes').value.trim())dirty=false
  closing=true
  flush()
@@ -666,7 +657,7 @@ $('quick').onsubmit=async e=>{
  const due=manualDate||parsedDue
  if(!title)return capture.focus()
  if(title.length>200){hint.textContent='Shorten the entry to 200 characters.';return}
- const ok=await request('POST',{title,due,workspace,id:crypto.randomUUID(),...destination(page)})
+ const ok=await request('POST',{title:taskTitle(title),due,workspace,id:crypto.randomUUID(),...destination(page)})
  if(ok&&capture.value===raw){
   resetDate()
   capture.value=''
