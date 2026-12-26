@@ -119,6 +119,12 @@ main.full{filter:none;min-height:0}
  #list:not(.calendar) .row{display:grid;grid-template-columns:auto 1fr}
  #list:not(.calendar) .row time{grid-column:2;grid-row:2;width:auto;font-size:12px}
 }
+
+#editor .ql-editor a{color:#004ca0;text-decoration:underline;cursor:pointer}
+#editor .ql-tooltip{display:none}
+#linkDialog input{font-size:16px}
+#unlink[hidden]{display:none}
+#unlink{margin-right:auto}
 </style>
 <main class="full">
 <nav hidden style="display:none">
@@ -155,6 +161,12 @@ main.full{filter:none;min-height:0}
 <div class="sunken" id="history"></div>
 <div class="actions"><small id="status" role="status"></small><button type="button" id="del">Delete</button><button type="submit">Done</button></div>
 </form></dialog>
+<dialog id="linkDialog" aria-labelledby="linkHeading"><header id="linkHeading">Document link</header>
+<form id="linkForm">
+<label>Friendly name<input id="linkName" placeholder="Text to display" autofocus></label>
+<label>Web address<input id="linkAddress" placeholder="https://example.com" inputmode="url" required></label>
+<div class="actions"><button type="button" id="unlink">Unlink</button><button type="button" id="cancelLink">Cancel</button><button type="submit">Apply</button></div>
+</form></dialog>
 <dialog id="pair"><header>Sync devices</header>
 <p>Scan this code with your other device’s camera and open the link in your usual browser. Both devices will stay synced.</p>
 <div id="qr"></div>
@@ -162,5 +174,5 @@ main.full{filter:none;min-height:0}
 <div class="actions"><button id="copy">Copy private link</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script src="qrcode.js"></script>
 <script src="vendor/quill/quill.js"></script>
-<script src="app.js?v=20"></script>
+<script src="app.js?v=21"></script>
 </html>

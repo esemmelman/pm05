@@ -108,6 +108,7 @@ async function saveDocument(){
  const text=editor.getText().trim()
  docDirty=false
  if(!activeDoc&&!title&&!text)return true
+ linkAddresses()
  const data={title:title||text.split('\n')[0].slice(0,80)||'Untitled document',notes:richPrefix+JSON.stringify(editor.getContents().ops)}
  const id=activeDoc?.id||crypto.randomUUID()
  docWrite=activeDoc?request('PATCH',data,id):request('POST',{...data,workspace,id,bucket:0,project_id:page,is_document:true})
@@ -433,7 +434,7 @@ async function move(x,where,due,anchor,after){
 }
 // Store text operations, never executable HTML. Legacy notes are plain text.
 const richPrefix='pm05:rich:v1:'
-const formats=['header','bold','italic','underline','strike','list','align','blockquote']
+const formats=['header','bold','italic','underline','strike','list','align','blockquote','link']
 function readDocument(value){
  if(value.startsWith(richPrefix)){
   try{
@@ -442,20 +443,91 @@ function readDocument(value){
     return ops.map(op=>({
      insert:op.insert,
      attributes:Object.fromEntries(Object.entries(op.attributes||{}).filter(([k,v])=>
-      formats.includes(k)&&[true,1,2,3,'ordered','bullet','center','right','justify'].includes(v)))
+      k==='link'?validWebLink(v):formats.includes(k)&&[true,1,2,3,'ordered','bullet','center','right','justify'].includes(v)))
     }))
    }
   }catch{}
  }
  return [{insert:value}]
 }
+function validWebLink(value){
+ if(typeof value!=='string'||!/^https?:\/\//i.test(value))return false
+ try{return !!new URL(value).hostname}catch{return false}
+}
+function linkAddresses(){
+ const text=editor.getText()
+ for(const match of text.matchAll(/\b(?:https?:\/\/|www\.)[^\s<>"']+/gi)){
+  const label=match[0].replace(/[.,!?;:]+$/,'').replace(/\)$/,(end)=>match[0].includes('(')?end:'')
+  const url=/^www\./i.test(label)?'https://'+label:label
+  if(validWebLink(url)&&!editor.getFormat(match.index,label.length).link){
+   editor.formatText(match.index,label.length,'link',url,'api')
+  }
+ }
+}
+let linkRange
+function editLink(){
+ const range=editor.getSelection(true)||{index:editor.getLength()-1,length:0}
+ const format=editor.getFormat(range)
+ const address=typeof format.link==='string'?format.link:''
+ let {index,length}=range
+ if(address){
+  while(index>0&&editor.getFormat(index-1,1).link===address){index--;length++}
+  while(index+length<editor.getLength()-1&&editor.getFormat(index+length,1).link===address)length++
+ }
+ linkRange={index,length}
+ const text=editor.getText(index,length).trim()
+ $('linkName').value=text
+ $('linkAddress').value=address||(validWebLink(text)||/^www\./i.test(text)?text:'')
+ $('linkAddress').setCustomValidity('')
+ $('unlink').hidden=!address
+ $('linkDialog').showModal()
+ $('linkName').select()
+}
+$('cancelLink').onclick=()=>$('linkDialog').close()
+$('unlink').onclick=()=>{
+ $('linkDialog').close()
+ editor.formatText(linkRange.index,linkRange.length,'link',false,'user')
+}
+$('linkAddress').oninput=e=>e.target.setCustomValidity('')
+$('linkForm').onsubmit=e=>{
+ e.preventDefault()
+ const field=$('linkAddress')
+ let url=field.value.trim()
+ if(!/^[a-z][\w+.-]*:/i.test(url))url='https://'+url
+ if(!validWebLink(url)){
+  field.setCustomValidity('Enter a valid web address starting with https:// or http://.')
+  field.reportValidity()
+  return
+ }
+ const {index,length}=linkRange
+ const label=$('linkName').value.trim()||url
+ $('linkDialog').close()
+ if(editor.getText(index,length)===label)editor.formatText(index,length,'link',url,'user')
+ else{
+  const Delta=Quill.import('delta')
+  const attrs={link:url}
+  for(const k of ['bold','italic','underline','strike'])if(editor.getFormat(index,length)[k]===true)attrs[k]=true
+  editor.updateContents(new Delta().retain(index).delete(length).insert(label,attrs),'user')
+ }
+ editor.setSelection(index+label.length,0,'silent')
+ editor.format('link',false,'silent')
+}
 let editor
 function loadDocument(value){
  if(!editor){
   editor=new Quill('#editor',{
    theme:'snow',formats,
-   modules:{toolbar:[[{header:[1,2,3,false]}],['bold','italic','underline','strike'],
-    [{list:'ordered'},{list:'bullet'},'blockquote'],[{align:[]}],['clean']]}
+   modules:{toolbar:{handlers:{link:editLink},container:[[{header:[1,2,3,false]}],['bold','italic','underline','strike'],
+    [{list:'ordered'},{list:'bullet'},'blockquote'],[{align:[]}],['link'],['clean']]}}
+  })
+  const linkButton=$('rich').querySelector('.ql-link')
+  linkButton.title='Insert or edit link'
+  linkButton.setAttribute('aria-label',linkButton.title)
+  editor.root.addEventListener('click',e=>{
+   const a=e.target.closest('a')
+   if(!a)return
+   e.preventDefault()
+   if(validWebLink(a.getAttribute('href')))window.open(a.href,'_blank','noopener,noreferrer')
   })
   editor.root.setAttribute('aria-label','Document body')
   editor.root.setAttribute('role','textbox')
@@ -463,6 +535,7 @@ function loadDocument(value){
   editor.on('text-change',(_delta,_old,source)=>{if(source==='user')documentChanged()})
  }
  editor.setContents(readDocument(value),'silent')
+ linkAddresses()
  editor.history.clear()
 }
 const form=document.querySelector('#entry form')
@@ -580,7 +653,7 @@ async function transfer(method,data,id){
   return result
 }
 let generation=0,polling=false,recognition=null
-const blocked=()=>docDirty||docWrite||busy||dragged||document.hidden||$('entry').open
+const blocked=()=>$('linkDialog').open||docDirty||docWrite||busy||dragged||document.hidden||$('entry').open
 async function sync(){
  if(blocked()||polling)return
  polling=true
