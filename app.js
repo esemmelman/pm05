@@ -235,9 +235,11 @@ function appendEntry(list,x){
   const notes=document.createElement('button')
   notes.className='noteButton'
   const count=taskNotes(x).length
-  notes.textContent=count?'Notes ('+count+')':'Notes'
+  notes.textContent='Edit'
+  notes.title=count+' notes'
+  notes.setAttribute('aria-label','Edit '+x.title)
   notes.disabled=busy
-  notes.onclick=e=>{e.stopPropagation();openNotes(x)}
+  notes.onclick=e=>{e.stopPropagation();openEntry(x)}
   notes.ondblclick=notes.onkeydown=e=>e.stopPropagation()
   row.insertBefore(notes,date)
   const remove=document.createElement('button')
@@ -277,21 +279,15 @@ function taskNotes(task){
  const notes=task.task_notes||[]
  return task.notes?.trim()?[...notes,{body:task.notes}]:notes
 }
-function openNotes(task){
- noteTaskId=task.id
- $('noteMessage').textContent=''
- renderNotes()
- $('taskNotes').showModal()
- $('history').scrollTop=0
-}
 function renderNotes(){
  const task=items.find(x=>x.id===noteTaskId)
  $('saveNote').disabled=noteSaving||!task
- $('noteHeading').textContent=task?'Notes — '+task.title:'Task no longer available'
+ $('noteHeading').textContent='Notes ('+(task?taskNotes(task).length:0)+')'
+ $('history').replaceChildren()
  if(!task)return
  const history=$('history')
  history.replaceChildren()
- for(const note of taskNotes(task)){
+ for(const note of task.task_notes||[]){
   const card=document.createElement('div')
   const date=document.createElement('time')
   date.textContent=note.created?new Date(note.created).toLocaleString():'Original note'
@@ -301,8 +297,8 @@ function renderNotes(){
   history.append(card)
  }
 }
-$('noteForm').onsubmit=async e=>{
- e.preventDefault()
+$('saveNote').onclick=saveNote
+async function saveNote(){
  const body=noteText.value.trim()
  if(!body||noteSaving)return
  noteSaving=true
@@ -321,6 +317,7 @@ $('noteForm').onsubmit=async e=>{
   $('noteMessage').textContent='Saved'
   render()
   $('history').scrollTop=0
+  return true
  }catch{
   $('noteMessage').textContent='Could not save. Try again.'
  }finally{
@@ -329,13 +326,6 @@ $('noteForm').onsubmit=async e=>{
   noteText.focus()
  }
 }
-function closeNotes(e){
- e.preventDefault()
- if(noteSaving||noteText.value.trim()&&!confirm('Discard this unsaved note?'))return
- noteText.value=''
- $('taskNotes').close()
-}
-$('closeNotes').onclick=$('taskNotes').oncancel=closeNotes
 async function request(method='GET',data,id){
  if(busy)return
  generation++
@@ -491,6 +481,11 @@ function openEntry(x,date=today()){
  $('caption').textContent=x?'Edit entry':'Add entry'
  $('title').value=x?.title||''
  $('notes').value=x?.notes||''
+ $('originalNote').hidden=!x?.notes?.trim()
+ noteTaskId=draftId
+ noteText.value=''
+ $('noteMessage').textContent=''
+ renderNotes()
  $('bucket').replaceChildren(new Option('Inbox','0'),new Option('Calendar','1'))
  for(const p of projects())$('bucket').add(new Option(p.title,p.id))
  $('bucket').value=x?locationOf(x):page
@@ -507,13 +502,14 @@ function deleteTask(task){
  }
 }
 $('del').onclick=()=>deleteTask(selected)
-form.oninput=()=>{
+form.oninput=e=>{
+ if(e.target===noteText){$('noteMessage').textContent='';return}
  dirty=true
  $('status').textContent='Editing…'
  clearTimeout(timer)
  timer=setTimeout(flush,400)
 }
-form.onchange=()=>flush()
+form.onchange=e=>{if(e.target!==noteText)flush()}
 async function flush(){
  clearTimeout(timer)
  if(saving)return
@@ -539,13 +535,24 @@ async function flush(){
    return
   }
   editing=selected
+  renderNotes()
   $('status').textContent='Saved'
   if(dirty)return flush()
  }
- if(closing)$('entry').close()
+ if(closing){
+  if(noteSaving)return
+  if(noteText.value.trim()&&(!editing||!await saveNote())){
+   closing=false
+   if(!editing)$('title').focus()
+   return
+  }
+  noteText.value=''
+  $('entry').close()
+ }
 }
 function finish(e){
  e.preventDefault()
+ if(noteSaving)return
  if(!editing&&!saving&&!$('title').value.trim()&&!$('notes').value.trim())dirty=false
  closing=true
  flush()
@@ -587,7 +594,6 @@ async function sync(){
     else if(updated&&(updated.notes!==activeDoc.notes||updated.title!==activeDoc.title))showDocument(updated)
    }
    selected=items.find(x=>x.id===selected?.id)
-   if($('taskNotes').open)renderNotes()
    const scroll=$('list').scrollTop
    render()
    $('list').scrollTop=scroll
