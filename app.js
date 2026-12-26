@@ -57,35 +57,78 @@ function cancelProject(){
  sourceEntry=null
 }
 let composing=false,docsOpen=false
-$('tasks').onclick=()=>{
+$('tasks').onclick=async()=>{
+ if(docsOpen&&!await saveDocument())return
  if(busy)return
  const open=!composing
  navigate(page===1?0:page)
  composing=open
  render()
 }
+
+let activeDoc,docDirty=false,docTimer,docWrite
+const documents=()=>items.filter(x=>x.is_document)
 $('docs').onclick=()=>{
- if(busy)return
+ if(busy||docsOpen)return
  cancelProject()
  docsOpen=true
  selected=null
  render()
+ showDocument(documents().find(x=>x.id===activeDoc?.id)||documents()[0])
 }
-function renderDocs(list){
- const docs=items.filter(x=>x.is_document)
+function showDocument(doc){
+ activeDoc=doc
+ $('docTitle').placeholder='Untitled document'
+ $('docTitle').value=doc?.title||''
+ loadDocument(doc?.notes||'')
+ editor.root.scrollTop=0
+ renderDocs()
+}
+function renderDocs(){
+ const docs=documents()
  $('count').textContent=docs.length+(docs.length===1?' document':' documents')
- list.innerHTML='<button id="newDoc">New document</button><div class="docGrid"></div>'
- $('newDoc').onclick=()=>openEntry()
- $('newDoc').disabled=busy
- for(const doc of docs){
-  const card=document.createElement('button')
-  card.className='docCard'
-  card.innerHTML='<strong></strong><span></span>'
-  card.firstChild.textContent=doc.title
-  card.lastChild.textContent=readDocument(doc.notes).map(op=>op.insert).join('')
-  card.onclick=()=>openEntry(doc)
-  list.lastChild.append(card)
- }
+ const picker=$('docPicker')
+ picker.replaceChildren(...docs.map(d=>new Option(d.title,d.id)))
+ if(!activeDoc)picker.prepend(new Option('Untitled document',''))
+ picker.value=activeDoc?.id||''
+}
+function documentChanged(){
+ docDirty=true
+ $('mode').textContent='Editing…'
+ clearTimeout(docTimer)
+ docTimer=setTimeout(saveDocument,450)
+}
+$('docTitle').oninput=documentChanged
+async function saveDocument(){
+ clearTimeout(docTimer)
+ if(docWrite)return (await docWrite)&&saveDocument()
+ if(!docDirty)return true
+ if(busy)return false
+ const title=$('docTitle').value.trim()
+ const text=editor.getText().trim()
+ docDirty=false
+ if(!activeDoc&&!title&&!text)return true
+ const data={title:title||text.split('\n')[0].slice(0,80)||'Untitled document',notes:richPrefix+JSON.stringify(editor.getContents().ops)}
+ const id=activeDoc?.id||crypto.randomUUID()
+ docWrite=activeDoc?request('PATCH',data,id):request('POST',{...data,workspace,id,bucket:0,is_document:true})
+ const ok=await docWrite
+ docWrite=null
+ if(!ok){docDirty=true;return false}
+ activeDoc=items.find(x=>x.id===id)
+ if(!docDirty&&!title)$('docTitle').placeholder=activeDoc.title
+ selected=null
+ renderDocs()
+ return docDirty?saveDocument():true
+}
+$('newDoc').onclick=async()=>{
+ if(!await saveDocument())return
+ showDocument()
+ $('docTitle').focus()
+}
+$('docPicker').onchange=async e=>{
+ const id=e.target.value
+ if(await saveDocument())showDocument(documents().find(x=>x.id===id))
+ else renderDocs()
 }
 $('projectBox').ondblclick=e=>{if(!e.target.closest('button,input'))beginProject()}
 document.querySelector('article').ondblclick=e=>{
@@ -121,7 +164,7 @@ function navigation(button,where){
  button.setAttribute(button.classList.contains('view')?'aria-pressed':'aria-selected',!docsOpen&&page===where)
  const currentProject=typeof where==='string'&&page===where&&!docsOpen
  if(currentProject)button.title='Click again to return to Inbox'
- button.onclick=()=>navigate(currentProject?0:where)
+ button.onclick=async()=>{if(!docsOpen||await saveDocument())navigate(currentProject?0:where)}
  target(button,x=>move(x,where,where===1?x.due||today():x.due))
 }
 function render(){
@@ -153,7 +196,9 @@ function render(){
  list.replaceChildren()
  list.classList.toggle('calendar',isCalendar)
  list.ondragover=list.ondrop=null
- if(docsOpen)return renderDocs(list)
+ list.hidden=docsOpen
+ $('rich').hidden=!docsOpen
+ if(docsOpen)return renderDocs()
  if(isCalendar)return calendar(list,rows)
  target(list,x=>move(x,page,x.due))
  if(!rows.length)list.innerHTML='<div class="empty">'+icon(page?'calendar':'inbox')+'<strong>'+(page?'This project is empty':'Your inbox is empty')+'</strong>'+(composing?'Tap above to speak or double-tap to type.':'Select Tasks to add an entry.')+'</div>'
@@ -330,7 +375,7 @@ function loadDocument(value){
   editor.root.setAttribute('aria-label','Document body')
   editor.root.setAttribute('role','textbox')
   editor.root.setAttribute('aria-multiline','true')
-  editor.on('text-change',(_delta,_old,source)=>{if(source==='user')form.oninput()})
+  editor.on('text-change',(_delta,_old,source)=>{if(source==='user')documentChanged()})
  }
  editor.setContents(readDocument(value),'silent')
  editor.history.clear()
@@ -342,16 +387,9 @@ function openEntry(x,date=today()){
  editing=x
  draftId=x?.id||crypto.randomUUID()
  dirty=closing=false
- $('entry').classList.toggle('document',docsOpen)
- $('titleLabel').textContent=docsOpen?'Title':'Entry'
- $('bodyLabel').textContent=docsOpen?'Document':'Notes'
- $('bucket').parentElement.hidden=$('due').parentElement.hidden=docsOpen
- $('caption').textContent=docsOpen?(x?'Edit document':'New document'):(x?'Edit entry':'Add entry')
+ $('caption').textContent=x?'Edit entry':'Add entry'
  $('title').value=x?.title||''
- $('notes').parentElement.hidden=docsOpen
- $('rich').hidden=!docsOpen
- $('notes').value=docsOpen?'':x?.notes||''
- if(docsOpen)loadDocument(x?.notes||'')
+ $('notes').value=x?.notes||''
  $('bucket').replaceChildren(new Option('Inbox','0'),new Option('Calendar','1'))
  for(const p of projects())$('bucket').add(new Option(p.title,p.id))
  $('bucket').value=x?locationOf(x):page
@@ -383,7 +421,7 @@ async function flush(){
   dirty=false
   saving=true
   $('status').textContent='Saving…'
-  const data=docsOpen?{title,notes:richPrefix+JSON.stringify(editor.getContents().ops),bucket:0,is_document:true}:{title,notes:$('notes').value,...destination($('bucket').selectedIndex<2?$('bucket').selectedIndex:$('bucket').value),due:$('due').value||null}
+  const data={title,notes:$('notes').value,...destination($('bucket').selectedIndex<2?$('bucket').selectedIndex:$('bucket').value),due:$('due').value||null}
   const changed=Object.fromEntries(Object.entries(data).filter(([key,value])=>value!==editing?.[key]))
   const ok=editing?await request('PATCH',changed,draftId):await request('POST',{...data,workspace,id:draftId})
   saving=false
@@ -401,7 +439,7 @@ async function flush(){
 }
 function finish(e){
  e.preventDefault()
- if(!editing&&!saving&&!$('title').value.trim()&&!(docsOpen?editor.getText():$('notes').value).trim())dirty=false
+ if(!editing&&!saving&&!$('title').value.trim()&&!$('notes').value.trim())dirty=false
  closing=true
  flush()
 }
@@ -409,7 +447,7 @@ form.noValidate=true
 form.onsubmit=finish
 $('entry').oncancel=finish
 $('entry').onclick=e=>{if(e.target===$('entry'))finish(e)}
-window.onbeforeunload=e=>{if(dirty||saving||busy){e.preventDefault();e.returnValue=true}}
+window.onbeforeunload=e=>{if(docDirty||dirty||saving||busy){e.preventDefault();e.returnValue=true}}
 
 async function transfer(method,data,id){
   let result=[],offset=0
@@ -425,7 +463,7 @@ async function transfer(method,data,id){
   return result
 }
 let generation=0,polling=false,recognition=null
-const blocked=()=>busy||dragged||document.hidden||$('entry').open
+const blocked=()=>docDirty||docWrite||busy||dragged||document.hidden||$('entry').open
 async function sync(){
  if(blocked()||polling)return
  polling=true
@@ -436,6 +474,10 @@ async function sync(){
   const current=new Map(items.map(x=>[x.id,JSON.stringify(x)]))
   if(latest.length!==items.length||latest.some(x=>current.get(x.id)!==JSON.stringify(x))){
    items=latest
+   if(docsOpen&&activeDoc){
+    const updated=documents().find(x=>x.id===activeDoc.id)
+    if(updated&&(updated.notes!==activeDoc.notes||updated.title!==activeDoc.title))showDocument(updated)
+   }
    selected=items.find(x=>x.id===selected?.id)
    const scroll=$('list').scrollTop
    render()
