@@ -41,7 +41,7 @@ window.addEventListener('hashchange',()=>{if(location.hash)location.reload()})
 const projectName=$('projectName')
 const projects=()=>items.filter(x=>x.is_project).sort((a,b)=>a.title.localeCompare(b.title))
 const locationOf=x=>x.project_id||x.bucket
-const entries=where=>items.filter(x=>!x.is_project&&locationOf(x)===where)
+const entries=where=>items.filter(x=>!x.is_project&&!x.is_document&&locationOf(x)===where)
 let sourceEntry=null
 function beginProject(x){
  if(busy)return
@@ -56,10 +56,40 @@ function cancelProject(){
  projectName.hidden=true
  sourceEntry=null
 }
-$('tasks').onclick=()=>navigate(0)
+let composing=false,docsOpen=false
+$('tasks').onclick=()=>{
+ if(busy)return
+ const open=!composing
+ navigate(0)
+ composing=open
+ render()
+}
+$('docs').onclick=()=>{
+ if(busy)return
+ cancelProject()
+ docsOpen=true
+ selected=null
+ render()
+}
+function renderDocs(list){
+ const docs=items.filter(x=>x.is_document)
+ $('count').textContent=docs.length+(docs.length===1?' document':' documents')
+ list.innerHTML='<button id="newDoc">New document</button><div class="docGrid"></div>'
+ $('newDoc').onclick=()=>openEntry()
+ $('newDoc').disabled=busy
+ for(const doc of docs){
+  const card=document.createElement('button')
+  card.className='docCard'
+  card.innerHTML='<strong></strong><span></span>'
+  card.firstChild.textContent=doc.title
+  card.lastChild.textContent=doc.notes
+  card.onclick=()=>openEntry(doc)
+  list.lastChild.append(card)
+ }
+}
 $('projectBox').ondblclick=e=>{if(!e.target.closest('button,input'))beginProject()}
 document.querySelector('article').ondblclick=e=>{
- if(page===0&&!e.target.closest('.row,button,#quick'))beginProject()
+ if(!docsOpen&&page===0&&!e.target.closest('.row,button,#quick'))beginProject()
 }
 projectName.onkeydown=async e=>{
  if(e.isComposing)return
@@ -78,6 +108,8 @@ projectName.onkeydown=async e=>{
  navigate(id)
 }
 function navigate(where){
+ docsOpen=false
+ composing=false
  cancelAudio()
  page=where
  selected=null
@@ -106,7 +138,9 @@ function render(){
  }
  if(!container.children.length)container.innerHTML='<small>Double-click in Inbox to add a project.</small>'
  const isCalendar=page===1
- $('quick').hidden=isCalendar
+ $('quick').hidden=!composing||docsOpen||isCalendar
+ $('docs').hidden=composing
+ $('docs').setAttribute('aria-pressed',docsOpen)
  $('edit').disabled=$('del').disabled=!selected||busy
  $('add').disabled=busy
  const rows=entries(page)
@@ -116,9 +150,10 @@ function render(){
  list.replaceChildren()
  list.classList.toggle('calendar',isCalendar)
  list.ondragover=list.ondrop=null
+ if(docsOpen)return renderDocs(list)
  if(isCalendar)return calendar(list,rows)
  target(list,x=>move(x,page,x.due))
- if(!rows.length)list.innerHTML='<div class="empty">'+icon(page?'calendar':'inbox')+'<strong>'+(page?'This project is empty':'Your inbox is empty')+'</strong>Tap above to speak or double-tap to type.</div>'
+ if(!rows.length)list.innerHTML='<div class="empty">'+icon(page?'calendar':'inbox')+'<strong>'+(page?'This project is empty':'Your inbox is empty')+'</strong>'+(composing?'Tap above to speak or double-tap to type.':'Select Tasks to add an entry.')+'</div>'
  for(const x of rows)appendEntry(list,x)
 }
 function appendEntry(list,x){
@@ -166,7 +201,7 @@ async function request(method='GET',data,id){
    if(!result.length)throw Error('Entry changed. Refresh the page.')
    items=items.filter(x=>x.id!==id)
    if(method!=='DELETE')items.unshift(result[0])
-   if($('entry').open)showDestination(result[0])
+   if($('entry').open&&!result[0].is_document)showDestination(result[0])
   }
   selected=method==='GET'||method==='DELETE'||result[0]?.is_project?null:result[0]
   $('mode').textContent='Saved in Supabase'
@@ -270,7 +305,11 @@ function openEntry(x,date=today()){
  editing=x
  draftId=x?.id||crypto.randomUUID()
  dirty=closing=false
- $('caption').textContent=x?'Edit entry':'Add entry'
+ $('entry').classList.toggle('document',docsOpen)
+ $('titleLabel').textContent=docsOpen?'Title':'Entry'
+ $('bodyLabel').textContent=docsOpen?'Document':'Notes'
+ $('bucket').parentElement.hidden=$('due').parentElement.hidden=docsOpen
+ $('caption').textContent=docsOpen?(x?'Edit document':'New document'):(x?'Edit entry':'Add entry')
  $('title').value=x?.title||''
  $('notes').value=x?.notes||''
  $('bucket').replaceChildren(new Option('Inbox','0'),new Option('Calendar','1'))
@@ -304,7 +343,7 @@ async function flush(){
   dirty=false
   saving=true
   $('status').textContent='Saving…'
-  const data={title,notes:$('notes').value,...destination($('bucket').selectedIndex<2?$('bucket').selectedIndex:$('bucket').value),due:$('due').value||null}
+  const data=docsOpen?{title,notes:$('notes').value,bucket:0,is_document:true}:{title,notes:$('notes').value,...destination($('bucket').selectedIndex<2?$('bucket').selectedIndex:$('bucket').value),due:$('due').value||null}
   const changed=Object.fromEntries(Object.entries(data).filter(([key,value])=>value!==editing?.[key]))
   const ok=editing?await request('PATCH',changed,draftId):await request('POST',{...data,workspace,id:draftId})
   saving=false
@@ -424,12 +463,14 @@ $('quick').onsubmit=async e=>{
   capture.value=''
   hint.textContent=''
   $('list').scrollTop=0
-  if(page!==1&&!$('entry').open)capture.focus()
+  composing=false
+  render()
  }
 }
 
-let tapTimer=null
+let tapTimer=null,silenceTimer=null
 function cancelAudio(){
+ clearTimeout(silenceTimer)
  clearTimeout(tapTimer)
  tapTimer=null
  const active=recognition
@@ -468,7 +509,7 @@ capture.onkeydown=e=>{
  if(e.key==='Escape'||tapTimer)cancelAudio()
 }
 document.addEventListener('pointerdown',e=>{
- if(e.target!==capture&&(tapTimer||recognition))cancelAudio()
+ if(!e.target.closest('#quick')&&(tapTimer||recognition))cancelAudio()
 })
 function startAudio(){
  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
@@ -480,28 +521,58 @@ function startAudio(){
  const prefix=capture.value.trim()
  const speech=new Speech()
  speech.lang='en-US'
- speech.continuous=false
+ speech.continuous=true
  speech.interimResults=true
  recognition=speech
  capture.classList.add('listening')
  capture.readOnly=true
  hint.textContent='Listening… Try “Call Sam tomorrow”. Tap again to cancel.'
- let error=''
- speech.onresult=e=>{
-  if(recognition!==speech)return
-  capture.value=[prefix,...Array.from(e.results,r=>r[0].transcript.trim())].filter(Boolean).join(' ')
- }
- speech.onerror=e=>{
-  error=e.error==='not-allowed'?'Allow microphone access or use keyboard dictation.':'Could not hear you. Try again or use keyboard dictation.'
- }
- speech.onend=()=>{
-  if(recognition!==speech)return
+
+ let ended=false
+ function release(){
+  clearTimeout(silenceTimer)
+  silenceTimer=null
   recognition=null
   capture.readOnly=false
   capture.classList.remove('listening')
-  preview()
-  if(error)hint.textContent=error
  }
- try{speech.start()}catch{error='Use your keyboard microphone or type here.';speech.onend()}
+ function schedule(){
+  clearTimeout(silenceTimer)
+  silenceTimer=null
+  if(recognition!==speech||!capture.value.trim())return
+  hint.textContent='Adds after 3 seconds of silence. Tap to cancel.'
+  silenceTimer=setTimeout(()=>{
+   if(recognition!==speech)return
+   release()
+   if(!ended)speech.abort()
+   if(capture.value.trim()&&composing&&!docsOpen)$('quick').requestSubmit()
+  },3000)
+ }
+ speech.onspeechstart=()=>{
+  if(recognition!==speech)return
+  clearTimeout(silenceTimer)
+  silenceTimer=null
+ }
+ speech.onspeechend=()=>{if(recognition===speech)schedule()}
+ speech.onresult=e=>{
+  if(recognition!==speech)return
+  capture.value=[prefix,...Array.from(e.results,r=>r[0].transcript.trim())].filter(Boolean).join(' ')
+  schedule()
+ }
+ speech.onerror=e=>{
+  if(recognition!==speech)return
+  if(e.error==='no-speech'&&capture.value.trim())return
+  release()
+  hint.textContent=e.error==='not-allowed'?'Allow microphone access or double-tap to type.':'Try again or double-tap to type.'
+ }
+ speech.onend=()=>{
+  if(recognition!==speech)return
+  ended=true
+  if(!capture.value.trim()){
+   release()
+   hint.textContent='No speech detected. Tap to try again.'
+  }else if(!silenceTimer)schedule()
+ }
+ try{speech.start()}catch{release();hint.textContent='Double-tap to type.'}
 }
 request()

@@ -8,3 +8,5 @@ alter table public.pm05_entries add column sort_position double precision;
 alter table public.pm05_entries add column is_project boolean not null default false, add column project_id uuid, add constraint pm05_project_fk foreign key(workspace,project_id) references public.pm05_entries(workspace,id), add constraint pm05_project_location check(project_id is null or (bucket=0 and not is_project));
 create index pm05_project_members on public.pm05_entries(workspace,project_id);
 notify pgrst,'reload schema';
+alter table public.pm05_entries add column is_document boolean not null default false;
+notify pgrst,'reload schema';

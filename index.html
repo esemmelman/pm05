@@ -79,6 +79,18 @@ article>.sunken{display:flex;flex-direction:column;overflow:hidden}
 #capture{touch-action:manipulation}
 #capture.listening{outline:2px solid #ae2525;background:#fff2ed}
 main.full{filter:none;min-height:0}
+
+.switcher{display:flex;gap:6px;margin-bottom:8px}
+#tasks,#docs{margin:0;padding:8px 24px}
+#docs[hidden]{display:none}
+#docs[aria-pressed=true]{background:navy;color:white}
+.docGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));padding:12px;gap:12px}
+.docCard{display:block;text-align:left;background:#fffef5;padding:16px;overflow-wrap:anywhere}
+.docCard strong{display:block;color:navy;border-bottom:1px solid #bbb;padding-bottom:8px}
+.docCard span{display:block;white-space:pre-wrap;height:9em;overflow:auto;margin-top:10px;line-height:1.5}
+#entry.document{width:min(760px,94vw)}
+.document #notes{height:45dvh;line-height:1.5}
+#newDoc{margin:12px 12px 0}
 </style>
 <main class="full">
 <nav hidden style="display:none">
@@ -95,7 +107,7 @@ main.full{filter:none;min-height:0}
 <input hidden id="projectName" aria-label="Project name" placeholder="Project name" maxlength="200" enterkeyhint="done">
 <div role="listbox" aria-label="Projects" id="projects"></div>
 </div></aside>
-<article><button id="tasks">Tasks</button><div class="sunken"><form id="quick">
+<article><div class="switcher"><button id="tasks">Tasks</button><button id="docs">Docs</button></div><div class="sunken"><form id="quick" hidden>
 <div><input id="capture" aria-label="New Inbox entry" placeholder="Tap to speak or double-tap to type" maxlength="200" autocomplete="off" enterkeyhint="send">
 <label class="dateBox"><span id="dateText">Due date</span><input type="date" aria-label="Due date" id="quickDate"></label>
 <button type="submit" hidden></button>
@@ -105,8 +117,8 @@ main.full{filter:none;min-height:0}
 <footer><span id="count"></span><span id="mode">Saved in this browser</span><span id="today"></span></footer>
 </main>
 <dialog id="entry"><header id="caption"></header><form>
-<label>Entry<input id="title" required maxlength="200" autofocus></label>
-<label>Notes<textarea id="notes" rows="3"></textarea></label>
+<label><span id="titleLabel">Entry</span><input id="title" required maxlength="200" autofocus></label>
+<label><span id="bodyLabel">Notes</span><textarea id="notes" rows="3"></textarea></label>
 <label>List<select id="bucket"><option>Inbox</option><option>One offs</option></select></label>
 <label>Due date<input type="date" id="due"></label>
 <div class="actions"><small id="status" role="status"></small><button type="submit">Done</button></div>
@@ -117,5 +129,5 @@ main.full{filter:none;min-height:0}
 <p>Keep this link private. Anyone with it can read and edit this workspace. Opening it switches workspaces without merging existing entries.</p>
 <div class="actions"><button id="copy">Copy private link</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script src="qrcode.js"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </html>
