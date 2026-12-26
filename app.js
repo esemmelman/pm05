@@ -208,7 +208,7 @@ function render(){
  if(!container.children.length)container.innerHTML='<small>Double-click in Inbox to add a project.</small>'
  const isCalendar=page===1
  const canAdd=hasProject()
- if(!canAdd&&(recognition||tapTimer))cancelAudio()
+ if(!canAdd&&recognition)cancelAudio()
  $('tasks').disabled=!canAdd&&!docsOpen
  $('tasks').title=canAdd||docsOpen?'':'Select a project before adding a task'
  $('quick').hidden=!canAdd||docsOpen
@@ -229,7 +229,7 @@ function render(){
  if(docsOpen)return renderDocs()
  if(isCalendar)return calendar(list,rows)
  target(list,x=>move(x,page,x.due))
- if(!rows.length)list.innerHTML='<div class="empty">'+icon(page?'calendar':'inbox')+'<strong>'+(page?'This project is empty':'Your inbox is empty')+'</strong>'+(canAdd?'Tap above to speak or double-tap to type.':'Select a project to add a task.')+'</div>'
+ if(!rows.length)list.innerHTML='<div class="empty">'+icon(page?'calendar':'inbox')+'<strong>'+(page?'This project is empty':'Your inbox is empty')+'</strong>'+(canAdd?'Tap above to speak. Tap again to cancel.':'Select a project to add a task.')+'</div>'
  for(const x of rows)appendEntry(list,x)
 }
 function appendEntry(list,x){
@@ -676,23 +676,22 @@ $('quick').onsubmit=async e=>{
  }
 }
 
-let tapTimer=null,silenceTimer=null
+let silenceTimer=null,audioDraft=""
 function cancelAudio(){
  clearTimeout(silenceTimer)
- clearTimeout(tapTimer)
- tapTimer=null
+ silenceTimer=null
  const active=recognition
  recognition=null
  if(active){
   active.abort()
-  capture.value=''
+  capture.value=audioDraft
   capture.classList.remove('listening')
   preview()
  }
  capture.readOnly=false
 }
 capture.onpointerdown=e=>{
- if(e.pointerType==='touch'&&!capture.value&&!tapTimer)capture.readOnly=true
+ if(e.pointerType==='touch'&&(window.SpeechRecognition||window.webkitSpeechRecognition))capture.readOnly=true
 }
 capture.onclick=()=>{
  if(recognition){
@@ -700,33 +699,23 @@ capture.onclick=()=>{
   capture.blur()
   return
  }
- if(tapTimer||capture.value){
-  cancelAudio()
-  capture.focus()
-  return
- }
- capture.readOnly=true
- capture.blur()
- tapTimer=setTimeout(()=>{
-  tapTimer=null
-  startAudio()
- },400)
+ startAudio()
 }
-capture.ondblclick=e=>e.stopPropagation()
 capture.onkeydown=e=>{
- if(e.key==='Escape'||tapTimer)cancelAudio()
+ if(e.key==='Escape')cancelAudio()
 }
 document.addEventListener('pointerdown',e=>{
- if(!e.target.closest('#quick')&&(tapTimer||recognition))cancelAudio()
+ if(!e.target.closest('#quick')&&recognition)cancelAudio()
 })
 function startAudio(){
  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
  if(!Speech){
-  capture.readOnly=false;hint.textContent='Voice input unavailable. Double-tap to type.'
+  capture.readOnly=false;hint.textContent='Voice input unavailable. Type here instead.'
   capture.focus()
   return
  }
- const prefix=capture.value.trim()
+ audioDraft=capture.value
+ const prefix=audioDraft.trim()
  const speech=new Speech()
  speech.lang='en-US'
  speech.continuous=true
@@ -771,7 +760,7 @@ function startAudio(){
   if(recognition!==speech)return
   if(e.error==='no-speech'&&capture.value.trim())return
   release()
-  hint.textContent=e.error==='not-allowed'?'Allow microphone access or double-tap to type.':'Try again or double-tap to type.'
+  hint.textContent=e.error==='not-allowed'?'Allow microphone access to dictate.':'Tap to try again.'
  }
  speech.onend=()=>{
   if(recognition!==speech)return
@@ -781,6 +770,6 @@ function startAudio(){
    hint.textContent='No speech detected. Tap to try again.'
   }else if(!silenceTimer)schedule()
  }
- try{speech.start()}catch{release();hint.textContent='Double-tap to type.'}
+ try{speech.start()}catch{release();hint.textContent='Voice input unavailable.'}
 }
 request()
