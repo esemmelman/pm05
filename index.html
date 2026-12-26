@@ -141,7 +141,7 @@ main.full{filter:none;min-height:0}
 <input hidden id="projectName" aria-label="Project name" placeholder="Project name" maxlength="200" enterkeyhint="done">
 <div role="listbox" aria-label="Projects" id="projects"></div>
 </div></aside>
-<article><div class="switcher"><button id="tasks">Tasks</button><button id="docs">Docs</button><form id="quick" hidden>
+<article><div class="switcher"><button id="tasks" disabled>Tasks</button><button id="docs">Docs</button><form id="quick" hidden>
 <div><input id="capture" aria-label="New Inbox entry" placeholder="Tap to speak or double-tap to type" maxlength="200" autocomplete="off" enterkeyhint="send">
 <label class="dateBox"><span id="dateText">Due date</span><input type="date" aria-label="Due date" id="quickDate"></label>
 <button type="submit" hidden></button>
@@ -170,5 +170,5 @@ main.full{filter:none;min-height:0}
 <div class="actions"><button id="copy">Copy private link</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script src="qrcode.js"></script>
 <script src="vendor/quill/quill.js"></script>
-<script src="app.js?v=14"></script>
+<script src="app.js?v=15"></script>
 </html>

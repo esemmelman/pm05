@@ -24,3 +24,16 @@ create policy private_task_notes on public.pm05_task_notes for all to anon
  using(workspace=(select nullif(current_setting('request.headers',true)::json->>'x-pm05','')::uuid))
  with check(workspace=(select nullif(current_setting('request.headers',true)::json->>'x-pm05','')::uuid));
 notify pgrst,'reload schema';
+create or replace function public.pm05_require_project() returns trigger
+language plpgsql security invoker set search_path='' as $$
+begin
+ if not new.is_project and not new.is_document and not exists (
+  select 1 from public.pm05_entries p where p.workspace=new.workspace and p.id=new.project_id and p.is_project
+ ) then raise exception 'Select a project before adding a task' using errcode='23514';
+ end if;
+ return new;
+end;
+$$;
+revoke all on function public.pm05_require_project() from public, anon, authenticated;
+create trigger pm05_check_project before insert on public.pm05_entries
+for each row execute function public.pm05_require_project();

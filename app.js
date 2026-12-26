@@ -56,11 +56,12 @@ function cancelProject(){
  projectName.hidden=true
  sourceEntry=null
 }
+const hasProject=()=>items.some(x=>x.is_project&&x.id===page)
 let composing=false,docsOpen=false
 $('tasks').onclick=async()=>{
  if(docsOpen&&!await saveDocument())return
  if(busy)return
- const open=!composing
+ const open=hasProject()&&!composing
  navigate(page===1?0:page)
  composing=open
  render()
@@ -203,11 +204,15 @@ function render(){
  }
  if(!container.children.length)container.innerHTML='<small>Double-click in Inbox to add a project.</small>'
  const isCalendar=page===1
+ const canAdd=hasProject()
+ if(!canAdd&&composing){composing=false;cancelAudio()}
+ $('tasks').disabled=!canAdd&&!docsOpen
+ $('tasks').title=canAdd||docsOpen?'':'Select a project before adding a task'
  $('quick').hidden=!composing||docsOpen||isCalendar
  $('docs').hidden=composing
  $('docs').setAttribute('aria-pressed',docsOpen)
  $('edit').disabled=$('del').disabled=!selected||busy
- $('add').disabled=busy
+ $('add').disabled=busy||!canAdd
  const rows=entries(page)
  rows.sort((a,b)=>position(a)-position(b))
  $('count').textContent=rows.length+' '+(rows.length===1?'entry':'entries')+'  •  '+rows.filter(x=>x.done).length+' completed'
@@ -220,7 +225,7 @@ function render(){
  if(docsOpen)return renderDocs()
  if(isCalendar)return calendar(list,rows)
  target(list,x=>move(x,page,x.due))
- if(!rows.length)list.innerHTML='<div class="empty">'+icon(page?'calendar':'inbox')+'<strong>'+(page?'This project is empty':'Your inbox is empty')+'</strong>'+(composing?'Tap above to speak or double-tap to type.':'Select Tasks to add an entry.')+'</div>'
+ if(!rows.length)list.innerHTML='<div class="empty">'+icon(page?'calendar':'inbox')+'<strong>'+(page?'This project is empty':'Your inbox is empty')+'</strong>'+(composing?'Tap above to speak or double-tap to type.':canAdd?'Select Tasks to add an entry.':'Select a project to add a task.')+'</div>'
  for(const x of rows)appendEntry(list,x)
 }
 function appendEntry(list,x){
@@ -327,6 +332,7 @@ async function saveNote(){
  }
 }
 async function request(method='GET',data,id){
+ if(method==='POST'&&!data.is_project&&!data.is_document&&(!hasProject()||data.project_id!==page))return false
  if(busy)return
  generation++
  busy=true
@@ -474,7 +480,7 @@ function loadDocument(value){
 const form=document.querySelector('#entry form')
 let timer,dirty,saving,closing,draftId
 function openEntry(x,date=today()){
- if(busy)return
+ if(busy||(!x&&!hasProject()))return
  editing=x
  draftId=x?.id||crypto.randomUUID()
  dirty=closing=false
@@ -488,6 +494,7 @@ function openEntry(x,date=today()){
  renderNotes()
  $('bucket').replaceChildren(new Option('Inbox','0'),new Option('Calendar','1'))
  for(const p of projects())$('bucket').add(new Option(p.title,p.id))
+ $('bucket').disabled=!x
  $('bucket').value=x?locationOf(x):page
  $('due').value=x?x.due||'':date
  $('status').textContent='Changes save automatically'
@@ -535,6 +542,7 @@ async function flush(){
    return
   }
   editing=selected
+  $('bucket').disabled=false
   renderNotes()
   $('status').textContent='Saved'
   if(dirty)return flush()
@@ -648,7 +656,7 @@ function preview(){
 capture.oninput=preview
 $('quick').onsubmit=async e=>{
  e.preventDefault()
- if(busy||recognition)return
+ if(busy||recognition||!composing||!hasProject()||docsOpen)return
  const raw=capture.value
  const {title,due:parsedDue}=parseEntry(raw)
  const due=manualDate||parsedDue
