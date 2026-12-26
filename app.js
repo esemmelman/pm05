@@ -107,7 +107,6 @@ function render(){
  if(!container.children.length)container.innerHTML='<small>Double-click in Inbox to add a project.</small>'
  const isCalendar=page===1
  $('quick').hidden=isCalendar
- $('heading').textContent=isCalendar?'Calendar':page?'':'Inbox'
  $('edit').disabled=$('del').disabled=!selected||busy
  $('add').disabled=busy
  const rows=entries(page)
@@ -115,7 +114,6 @@ function render(){
  $('count').textContent=rows.length+' '+(rows.length===1?'entry':'entries')+'  •  '+rows.filter(x=>x.done).length+' completed'
  const list=$('list')
  list.replaceChildren()
- document.querySelector('.labels').hidden=isCalendar
  list.classList.toggle('calendar',isCalendar)
  list.ondragover=list.ondrop=null
  if(isCalendar)return calendar(list,rows)
@@ -387,20 +385,42 @@ function parseEntry(value){
  date.setDate(date.getDate()+offset)
  return {title:match[1].trim(),due:iso(date)}
 }
+const quickDate=$('quickDate')
+let manualDate=''
+function resetDate(){
+ manualDate=''
+ quickDate.value=today()
+ $('dateText').textContent='Due date'
+}
+resetDate()
+quickDate.onpointerdown=()=>{if(!manualDate)quickDate.value=today()}
+quickDate.onclick=e=>{
+ if(quickDate.showPicker){
+  try{quickDate.showPicker();e.preventDefault()}catch{}
+ }
+}
+quickDate.onchange=()=>{
+ manualDate=quickDate.value
+ if(manualDate)$('dateText').textContent=new Date(manualDate+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
+ else resetDate()
+ preview()
+}
 function preview(){
  const {title,due}=parseEntry(capture.value)
- hint.textContent=title?'Due '+due+' · Press Enter to add':''
+ hint.textContent=title?'Due '+(manualDate||due)+' · Press Enter to add':''
 }
 capture.oninput=preview
 $('quick').onsubmit=async e=>{
  e.preventDefault()
  if(busy||recognition)return
  const raw=capture.value
- const {title,due}=parseEntry(raw)
+ const {title,due:parsedDue}=parseEntry(raw)
+ const due=manualDate||parsedDue
  if(!title)return capture.focus()
  if(title.length>200){hint.textContent='Shorten the entry to 200 characters.';return}
  const ok=await request('POST',{title,due,workspace,id:crypto.randomUUID(),...destination(page)})
  if(ok&&capture.value===raw){
+  resetDate()
   capture.value=''
   hint.textContent=''
   $('list').scrollTop=0

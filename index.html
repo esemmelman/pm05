@@ -21,8 +21,6 @@ aside button,.row{box-shadow:none;width:100%;justify-content:start;background:wh
 .active,.selected{background:#000080;color:white}
 aside span{margin-left:auto;font-size:13px}
 svg{width:20px;height:20px;flex:none}
-.labels{display:grid;grid-template-columns:1fr 130px;background:#d4d0c8;font-size:14px}
-.labels div{border:2px outset #eee;padding:6px 10px}
 #list{height:calc(100% - 32px);overflow:auto}
 .empty{display:grid;place-content:center;justify-items:center;height:100%;gap:9px;color:#555;font-size:14px;text-align:center}
 .empty svg{width:86px;height:86px;margin-bottom:6px}.empty strong{font-size:19px;color:#242424}
@@ -31,8 +29,7 @@ footer{gap:4px;margin:0 3px 3px;font-size:13px}footer span{padding:4px 8px;borde
 dialog{padding:5px;width:min(410px,94vw)}dialog::backdrop{background:#00333355}
 form{padding:15px;display:grid;gap:14px}input,textarea,select{font:inherit;padding:7px;border:none;width:100%;margin-top:5px}input[type=checkbox]{width:17px;height:17px;margin:0;box-shadow:none;accent-color:navy}.actions{justify-content:end}
 main.full{width:100%;height:100dvh}
-@media(max-width:680px){main{width:100%;height:100dvh}section{flex-direction:column;padding:8px;gap:10px}aside{width:100%}aside .sunken{display:flex;flex:auto}article{min-height:0}nav{gap:4px;padding:6px 0}button{padding:8px;font-size:13px}footer span:last-child{display:none}.row time{width:94px}.labels{grid-template-columns:1fr 116px}}
-.labels[hidden]{display:none}
+@media(max-width:680px){main{width:100%;height:100dvh}section{flex-direction:column;padding:8px;gap:10px}aside{width:100%}aside .sunken{display:flex;flex:auto}article{min-height:0}nav{gap:4px;padding:6px 0}button{padding:8px;font-size:13px}footer span:last-child{display:none}.row time{width:94px}}
 #list.calendar{height:100%;display:flex;flex-direction:column}
 .month{display:flex;gap:5px;align-items:center;padding:5px;background:#d4d0c8}
 .month strong{flex:1;text-align:center}
@@ -73,13 +70,17 @@ article>.sunken{display:flex;flex-direction:column;overflow:hidden}
 .view.active{box-shadow:inset 2px 2px #111,inset -2px -2px #fff}
 @media(max-width:680px){#projectBox{min-height:48px;max-height:110px}aside{min-height:0}#projects button{padding:7px}}
 
-#tasks{align-self:flex-start;padding:8px 24px}
+#tasks{align-self:flex-start;padding:8px 24px;margin-bottom:8px}
+.dateBox{position:relative;display:grid;place-items:center;flex:0 0 125px;height:42px;font-size:14px;background:#d4d0c8;border:2px outset #eee}
+#quickDate{position:absolute;inset:0;opacity:0;cursor:pointer;height:100%!important;padding:0!important}
+#quickDate::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.dateBox:focus-within{outline:1px dotted navy;outline-offset:-4px}
+@media(max-width:680px){.dateBox{flex-basis:103px}}
 #capture{touch-action:manipulation}
 #capture.listening{outline:2px solid #ae2525;background:#fff2ed}
 main.full{filter:none;min-height:0}
 </style>
 <main class="full">
-<button id="tasks">Tasks</button>
 <nav hidden style="display:none">
 <button class="view" data-icon="inbox">Inbox</button>
 <button class="view" data-icon="calendar">Calendar</button>
@@ -94,8 +95,10 @@ main.full{filter:none;min-height:0}
 <input hidden id="projectName" aria-label="Project name" placeholder="Project name" maxlength="200" enterkeyhint="done">
 <div role="listbox" aria-label="Projects" id="projects"></div>
 </div></aside>
-<article><h2 id="heading">Inbox</h2><div class="sunken"><div class="labels"><div></div><div>Due date</div></div><form id="quick">
+<article><button id="tasks">Tasks</button><div class="sunken"><form id="quick">
 <div><input id="capture" aria-label="New Inbox entry" placeholder="Tap to speak or double-tap to type" maxlength="200" autocomplete="off" enterkeyhint="send">
+<label class="dateBox"><span id="dateText">Due date</span><input type="date" aria-label="Due date" id="quickDate"></label>
+<button type="submit" hidden></button>
 </div>
 <small id="hint" role="status"></small></form><div id="list"></div></div></article>
 </section>
@@ -114,5 +117,5 @@ main.full{filter:none;min-height:0}
 <p>Keep this link private. Anyone with it can read and edit this workspace. Opening it switches workspaces without merging existing entries.</p>
 <div class="actions"><button id="copy">Copy private link</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script src="qrcode.js"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </html>
