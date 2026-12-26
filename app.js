@@ -68,9 +68,9 @@ $('tasks').onclick=async()=>{
 }
 
 let activeDoc,docDirty=false,docTimer,docWrite
-const documents=()=>items.filter(x=>x.is_document)
+const documents=()=>items.filter(x=>x.is_document&&x.project_id===page)
 $('docs').onclick=()=>{
- if(busy||docsOpen)return
+ if(busy||docsOpen||!hasProject())return
  cancelProject()
  docsOpen=true
  selected=null
@@ -105,6 +105,7 @@ async function saveDocument(){
  clearTimeout(docTimer)
  if(docWrite)return (await docWrite)&&saveDocument()
  if(!docDirty)return true
+ if(!hasProject()||(activeDoc&&activeDoc.project_id!==page))return false
  if(busy)return false
  const title=$('docTitle').value.trim()
  const text=editor.getText().trim()
@@ -112,7 +113,7 @@ async function saveDocument(){
  if(!activeDoc&&!title&&!text)return true
  const data={title:title||text.split('\n')[0].slice(0,80)||'Untitled document',notes:richPrefix+JSON.stringify(editor.getContents().ops)}
  const id=activeDoc?.id||crypto.randomUUID()
- docWrite=activeDoc?request('PATCH',data,id):request('POST',{...data,workspace,id,bucket:0,is_document:true})
+ docWrite=activeDoc?request('PATCH',data,id):request('POST',{...data,workspace,id,bucket:0,project_id:page,is_document:true})
  const ok=await docWrite
  docWrite=null
  if(!ok){docDirty=true;return false}
@@ -160,6 +161,7 @@ projectName.onkeydown=async e=>{
  const title=projectName.value.trim()
  if(e.key!=='Enter'||!title||busy||projectName.readOnly)return
  e.preventDefault()
+ if(docsOpen&&!await saveDocument())return
  const source=sourceEntry
  const id=crypto.randomUUID()
  projectName.readOnly=true
@@ -180,8 +182,8 @@ function navigate(where){
  render()
 }
 function navigation(button,where){
- button.classList.toggle('active',!docsOpen&&page===where)
- button.setAttribute(button.classList.contains('view')?'aria-pressed':'aria-selected',!docsOpen&&page===where)
+ button.classList.toggle('active',page===where)
+ button.setAttribute(button.classList.contains('view')?'aria-pressed':'aria-selected',page===where)
  const currentProject=typeof where==='string'&&page===where&&!docsOpen
  if(currentProject)button.title='Click again to return to Inbox'
  button.onclick=async()=>{if(!docsOpen||await saveDocument())navigate(currentProject?0:where)}
@@ -209,6 +211,8 @@ function render(){
  $('tasks').disabled=!canAdd&&!docsOpen
  $('tasks').title=canAdd||docsOpen?'':'Select a project before adding a task'
  $('quick').hidden=!composing||docsOpen||isCalendar
+ $('docs').disabled=busy||!canAdd
+ $('docs').title=canAdd?'':'Select a project to open Docs'
  $('docs').hidden=composing
  $('docs').setAttribute('aria-pressed',docsOpen)
  $('edit').disabled=$('del').disabled=!selected||busy
@@ -332,7 +336,7 @@ async function saveNote(){
  }
 }
 async function request(method='GET',data,id){
- if(method==='POST'&&!data.is_project&&!data.is_document&&(!hasProject()||data.project_id!==page))return false
+ if(method==='POST'&&!data.is_project&&(!hasProject()||data.project_id!==page))return false
  if(busy)return
  generation++
  busy=true
