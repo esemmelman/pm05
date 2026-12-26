@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Project Manager</title>
+<title>Tasks</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#008481;color:#171717;font:15px Tahoma,Arial,sans-serif;display:grid;place-items:center;min-height:100dvh}
 main,button,dialog,.cap{background:#d4d0c8;border:0;box-shadow:inset 1px 1px #fff,inset -1px -1px #111,inset 2px 2px #eee,inset -2px -2px #808080}
@@ -59,8 +59,6 @@ article>.sunken{display:flex;flex-direction:column;overflow:hidden}
 #quick[hidden],#hint:empty{display:none}
 #quick div{display:flex;gap:4px;align-items:center}
 #quick input{margin:0;font-size:16px;min-width:0;height:42px;padding-left:10px}
-#quick button{height:42px;padding:0 12px}
-#mic[aria-pressed=true]{color:white;background:#ad2020}
 #hint{display:block;padding:5px;color:#000080}
 #pair{padding-bottom:14px;text-align:center}
 #pair p{margin:12px;text-align:left;line-height:1.4}
@@ -68,17 +66,20 @@ article>.sunken{display:flex;flex-direction:column;overflow:hidden}
 #qr svg{display:block;margin:auto;width:205px;height:205px;max-height:40vh}
 @media(max-width:480px){nav button{padding:8px 6px}nav button svg{display:none}}
 
-aside h2{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
-#newProject{width:26px;height:24px;padding:0;justify-content:center;font-size:19px}
 #projectBox{display:block}
 #projectName{margin:0;font-size:16px}
 #projects button{overflow-wrap:anywhere;text-align:left}
 #projects small{display:block;padding:10px;color:#555;line-height:1.45}
 .view.active{box-shadow:inset 2px 2px #111,inset -2px -2px #fff}
 @media(max-width:680px){#projectBox{min-height:48px;max-height:110px}aside{min-height:0}#projects button{padding:7px}}
+
+#tasks{align-self:flex-start;padding:8px 24px}
+#capture{touch-action:manipulation}
+#capture.listening{outline:2px solid #ae2525;background:#fff2ed}
+main.full{filter:none;min-height:0}
 </style>
-<main>
-<header><i data-icon="folder"></i>Project Manager<button class="cap" title="Toggle maximize" onclick="document.querySelector('main').classList.toggle('full')">▣</button></header>
+<main class="full">
+<button id="tasks">Tasks</button>
 <nav hidden style="display:none">
 <button class="view" data-icon="inbox">Inbox</button>
 <button class="view" data-icon="calendar">Calendar</button>
@@ -88,15 +89,14 @@ aside h2{display:flex;align-items:center;justify-content:space-between;margin-bo
 <button class="push" id="account" hidden style="display:none">Sign in</button>
 </nav>
 <section>
-<aside><h2>Projects <button id="newProject" title="Add project" aria-label="Add project">+</button></h2>
+<aside>
 <div class="sunken" id="projectBox">
 <input hidden id="projectName" aria-label="Project name" placeholder="Project name" maxlength="200" enterkeyhint="done">
 <div role="listbox" aria-label="Projects" id="projects"></div>
 </div></aside>
-<article><h2 id="heading">Inbox</h2><div class="sunken"><div class="labels"><div>Entry</div><div>Due date</div></div><form id="quick">
-<div><input id="capture" aria-label="New Inbox entry" placeholder="Type an entry or tap the mic" maxlength="200" autocomplete="off" enterkeyhint="send">
-<button type="button" id="mic" aria-label="Dictate entry" title="Dictate entry" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="13" rx="3" fill="currentColor"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg></button>
-<button id="send" aria-label="Add to Inbox">Add</button></div>
+<article><h2 id="heading">Inbox</h2><div class="sunken"><div class="labels"><div></div><div>Due date</div></div><form id="quick">
+<div><input id="capture" aria-label="New Inbox entry" placeholder="Tap to speak or double-tap to type" maxlength="200" autocomplete="off" enterkeyhint="send">
+</div>
 <small id="hint" role="status"></small></form><div id="list"></div></div></article>
 </section>
 <footer><span id="count"></span><span id="mode">Saved in this browser</span><span id="today"></span></footer>
@@ -114,5 +114,5 @@ aside h2{display:flex;align-items:center;justify-content:space-between;margin-bo
 <p>Keep this link private. Anyone with it can read and edit this workspace. Opening it switches workspaces without merging existing entries.</p>
 <div class="actions"><button id="copy">Copy private link</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script src="qrcode.js"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </html>

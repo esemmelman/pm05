@@ -56,10 +56,10 @@ function cancelProject(){
  projectName.hidden=true
  sourceEntry=null
 }
-$('newProject').onclick=()=>beginProject()
+$('tasks').onclick=()=>navigate(0)
 $('projectBox').ondblclick=e=>{if(!e.target.closest('button,input'))beginProject()}
 document.querySelector('article').ondblclick=e=>{
- if(page===0&&!e.target.closest('.row,button'))beginProject()
+ if(page===0&&!e.target.closest('.row,button,#quick'))beginProject()
 }
 projectName.onkeydown=async e=>{
  if(e.isComposing)return
@@ -78,7 +78,7 @@ projectName.onkeydown=async e=>{
  navigate(id)
 }
 function navigate(where){
- if(where===1&&recognition)recognition.stop()
+ cancelAudio()
  page=where
  selected=null
  render()
@@ -107,8 +107,7 @@ function render(){
  if(!container.children.length)container.innerHTML='<small>Double-click in Inbox to add a project.</small>'
  const isCalendar=page===1
  $('quick').hidden=isCalendar
- $('send').disabled=busy||!!recognition
- $('heading').textContent=isCalendar?'Calendar':projects().find(p=>p.id===page)?.title||'Inbox'
+ $('heading').textContent=isCalendar?'Calendar':page?'':'Inbox'
  $('edit').disabled=$('del').disabled=!selected||busy
  $('add').disabled=busy
  const rows=entries(page)
@@ -121,7 +120,7 @@ function render(){
  list.ondragover=list.ondrop=null
  if(isCalendar)return calendar(list,rows)
  target(list,x=>move(x,page,x.due))
- if(!rows.length)list.innerHTML='<div class="empty">'+icon(page?'calendar':'inbox')+'<strong>'+(page?'This project is empty':'Your inbox is empty')+'</strong>Type above or tap the microphone.</div>'
+ if(!rows.length)list.innerHTML='<div class="empty">'+icon(page?'calendar':'inbox')+'<strong>'+(page?'This project is empty':'Your inbox is empty')+'</strong>Tap above to speak or double-tap to type.</div>'
  for(const x of rows)appendEntry(list,x)
 }
 function appendEntry(list,x){
@@ -376,7 +375,7 @@ window.addEventListener('online',sync)
 window.addEventListener('focus',sync)
 $('entry').addEventListener('close',sync)
 
-const capture=$('capture'),hint=$('hint'),mic=$('mic')
+const capture=$('capture'),hint=$('hint')
 function parseEntry(value){
  const text=value.trim()
  const match=text.match(/^(.+?)\s+(?:(?:on|by|due)\s+)?(today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday)[.!?]?$/i)
@@ -390,7 +389,7 @@ function parseEntry(value){
 }
 function preview(){
  const {title,due}=parseEntry(capture.value)
- hint.textContent=title?'Due '+due+' · Press Enter or tap Add':''
+ hint.textContent=title?'Due '+due+' · Press Enter to add':''
 }
 capture.oninput=preview
 $('quick').onsubmit=async e=>{
@@ -408,11 +407,57 @@ $('quick').onsubmit=async e=>{
   if(page!==1&&!$('entry').open)capture.focus()
  }
 }
-mic.onclick=()=>{
- if(recognition){recognition.stop();return}
+
+let tapTimer=null
+function cancelAudio(){
+ clearTimeout(tapTimer)
+ tapTimer=null
+ const active=recognition
+ recognition=null
+ if(active){
+  active.abort()
+  capture.value=''
+  capture.classList.remove('listening')
+  preview()
+ }
+ capture.readOnly=false
+}
+capture.onpointerdown=e=>{
+ if(e.pointerType==='touch'&&!capture.value&&!tapTimer)capture.readOnly=true
+}
+capture.onclick=e=>{
+ if(recognition){
+  cancelAudio()
+  capture.blur()
+  return
+ }
+ if(tapTimer||e.detail>=2||capture.value){
+  cancelAudio()
+  capture.focus()
+  return
+ }
+ capture.readOnly=true
+ capture.blur()
+ tapTimer=setTimeout(()=>{
+  tapTimer=null
+  startAudio()
+ },330)
+}
+capture.ondblclick=e=>{
+ e.stopPropagation()
+ cancelAudio()
+ capture.focus()
+}
+capture.onkeydown=e=>{
+ if(e.key==='Escape'||tapTimer)cancelAudio()
+}
+document.addEventListener('pointerdown',e=>{
+ if(e.target!==capture&&(tapTimer||recognition))cancelAudio()
+})
+function startAudio(){
  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
  if(!Speech){
-  hint.textContent='Use the microphone on your keyboard to dictate here.'
+  capture.readOnly=false;hint.textContent='Voice input unavailable. Double-tap to type.'
   capture.focus()
   return
  }
@@ -422,22 +467,22 @@ mic.onclick=()=>{
  speech.continuous=false
  speech.interimResults=true
  recognition=speech
- mic.setAttribute('aria-pressed','true')
- $('send').disabled=true
+ capture.classList.add('listening')
  capture.readOnly=true
- hint.textContent='Listening… Try “Call Sam tomorrow”. Tap the mic to stop.'
+ hint.textContent='Listening… Try “Call Sam tomorrow”. Tap again to cancel.'
  let error=''
  speech.onresult=e=>{
+  if(recognition!==speech)return
   capture.value=[prefix,...Array.from(e.results,r=>r[0].transcript.trim())].filter(Boolean).join(' ')
  }
  speech.onerror=e=>{
   error=e.error==='not-allowed'?'Allow microphone access or use keyboard dictation.':'Could not hear you. Try again or use keyboard dictation.'
  }
  speech.onend=()=>{
+  if(recognition!==speech)return
   recognition=null
   capture.readOnly=false
-  $('send').disabled=busy
-  mic.setAttribute('aria-pressed','false')
+  capture.classList.remove('listening')
   preview()
   if(error)hint.textContent=error
  }
