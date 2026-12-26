@@ -425,13 +425,13 @@ function cancelAudio(){
 capture.onpointerdown=e=>{
  if(e.pointerType==='touch'&&!capture.value&&!tapTimer)capture.readOnly=true
 }
-capture.onclick=e=>{
+capture.onclick=()=>{
  if(recognition){
   cancelAudio()
   capture.blur()
   return
  }
- if(tapTimer||e.detail>=2||capture.value){
+ if(tapTimer||capture.value){
   cancelAudio()
   capture.focus()
   return
@@ -441,13 +441,9 @@ capture.onclick=e=>{
  tapTimer=setTimeout(()=>{
   tapTimer=null
   startAudio()
- },330)
+ },400)
 }
-capture.ondblclick=e=>{
- e.stopPropagation()
- cancelAudio()
- capture.focus()
-}
+capture.ondblclick=e=>e.stopPropagation()
 capture.onkeydown=e=>{
  if(e.key==='Escape'||tapTimer)cancelAudio()
 }
