@@ -102,6 +102,19 @@ main.full{filter:none;min-height:0}
 #editor .ql-editor{line-height:1.55}
 #entry form{grid-template-columns:minmax(0,1fr)}
 
+
+.noteButton{padding:5px 9px;font-size:13px;white-space:nowrap}
+.calendar .row{flex-wrap:wrap}
+.calendar .noteButton{padding:3px 6px;font-size:11px}
+#taskNotes{width:min(560px,95vw)}
+#noteHeading{overflow-wrap:anywhere}
+#history{background:white;max-height:38dvh;overflow:auto}
+#history:empty{display:none}
+#history div{padding:10px 12px;border-bottom:1px solid #ccc}
+#history time{font-size:12px;color:#555}
+#history p{margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#noteText{font-size:16px}
+#noteMessage{margin-right:auto}
 </style>
 <main class="full">
 <nav hidden style="display:none">
@@ -130,6 +143,13 @@ main.full{filter:none;min-height:0}
 </section>
 <footer><span id="count"></span><span id="mode">Saved in this browser</span><span id="today"></span></footer>
 </main>
+<dialog id="taskNotes" aria-labelledby="noteHeading">
+<header id="noteHeading"></header>
+<form id="noteForm">
+<label>New note<textarea rows="3" id="noteText" required autofocus></textarea></label>
+<div class="actions"><small role="status" id="noteMessage"></small><button id="saveNote">Add note</button><button type="button" id="closeNotes">Close</button></div>
+<div class="sunken" id="history"></div>
+</form></dialog>
 <dialog id="entry"><header id="caption"></header><form>
 <label><span id="titleLabel">Entry</span><input id="title" required maxlength="200" autofocus></label>
 <label><span id="bodyLabel">Notes</span><textarea id="notes" rows="3"></textarea></label>
@@ -145,5 +165,5 @@ main.full{filter:none;min-height:0}
 <div class="actions"><button id="copy">Copy private link</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script src="qrcode.js"></script>
 <script src="vendor/quill/quill.js"></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </html>

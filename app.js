@@ -232,6 +232,14 @@ function appendEntry(list,x){
   name.textContent=x.title
   name.classList.toggle('done',x.done)
   row.title=x.notes
+  const notes=document.createElement('button')
+  notes.className='noteButton'
+  const count=taskNotes(x).length
+  notes.textContent=count?'Notes ('+count+')':'Notes'
+  notes.disabled=busy
+  notes.onclick=e=>{e.stopPropagation();openNotes(x)}
+  notes.ondblclick=notes.onkeydown=e=>e.stopPropagation()
+  row.insertBefore(notes,date)
   date.textContent=x.due?new Date(x.due+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'—'
   check.checked=x.done
   check.disabled=busy
@@ -255,6 +263,71 @@ function appendEntry(list,x){
   target(row,(source,e)=>move(source,locationOf(x),x.bucket?x.due:source.due,x,e.clientY>row.getBoundingClientRect().top+row.offsetHeight/2))
   list.append(row)
 }
+let noteTaskId,noteSaving=false
+const noteText=$('noteText')
+function taskNotes(task){
+ const notes=task.task_notes||[]
+ return task.notes?.trim()?[...notes,{body:task.notes}]:notes
+}
+function openNotes(task){
+ noteTaskId=task.id
+ $('noteMessage').textContent=''
+ renderNotes()
+ $('taskNotes').showModal()
+ $('history').scrollTop=0
+}
+function renderNotes(){
+ const task=items.find(x=>x.id===noteTaskId)
+ $('saveNote').disabled=noteSaving||!task
+ $('noteHeading').textContent=task?'Notes — '+task.title:'Task no longer available'
+ if(!task)return
+ const history=$('history')
+ history.replaceChildren()
+ for(const note of taskNotes(task)){
+  const card=document.createElement('div')
+  const date=document.createElement('time')
+  date.textContent=note.created?new Date(note.created).toLocaleString():'Original note'
+  const body=document.createElement('p')
+  body.textContent=note.body
+  card.append(date,body)
+  history.append(card)
+ }
+}
+$('noteForm').onsubmit=async e=>{
+ e.preventDefault()
+ const body=noteText.value.trim()
+ if(!body||noteSaving)return
+ noteSaving=true
+ noteText.readOnly=$('saveNote').disabled=true
+ $('noteMessage').textContent='Saving…'
+ try{
+  const r=await fetch(endpoint.replace(/pm05_entries$/,'pm05_task_notes'),{
+   method:'POST',headers,body:JSON.stringify({workspace,task_id:noteTaskId,body}),signal:AbortSignal.timeout(15000)
+  })
+  if(!r.ok)throw Error(r.status)
+  const [note]=await r.json()
+  generation++
+  const task=items.find(x=>x.id===noteTaskId)
+  if(task)task.task_notes=[note,...(task.task_notes||[]).filter(x=>x.id!==note.id)]
+  noteText.value=''
+  $('noteMessage').textContent='Saved'
+  render()
+  $('history').scrollTop=0
+ }catch{
+  $('noteMessage').textContent='Could not save. Try again.'
+ }finally{
+  noteSaving=noteText.readOnly=false
+  renderNotes()
+  noteText.focus()
+ }
+}
+function closeNotes(e){
+ e.preventDefault()
+ if(noteSaving||noteText.value.trim()&&!confirm('Discard this unsaved note?'))return
+ noteText.value=''
+ $('taskNotes').close()
+}
+$('closeNotes').onclick=$('taskNotes').oncancel=closeNotes
 async function request(method='GET',data,id){
  if(busy)return
  generation++
@@ -266,6 +339,7 @@ async function request(method='GET',data,id){
   if(method==='GET')items=result
   else{
    if(!result.length)throw Error('Entry changed. Refresh the page.')
+   if(method==='PATCH')result[0].task_notes=items.find(x=>x.id===id)?.task_notes||[]
    items=items.filter(x=>x.id!==id)
    if(method!=='DELETE')items.unshift(result[0])
    if($('entry').open&&!result[0].is_document)showDestination(result[0])
@@ -466,12 +540,12 @@ form.noValidate=true
 form.onsubmit=finish
 $('entry').oncancel=finish
 $('entry').onclick=e=>{if(e.target===$('entry'))finish(e)}
-window.onbeforeunload=e=>{if(docDirty||dirty||saving||busy){e.preventDefault();e.returnValue=true}}
+window.onbeforeunload=e=>{if(noteSaving||noteText.value.trim()||docDirty||dirty||saving||busy){e.preventDefault();e.returnValue=true}}
 
 async function transfer(method,data,id){
   let result=[],offset=0
   do{
-   const url=endpoint+(id?'?id=eq.'+id:method==='GET'?'?order=created.desc,id&limit=500&offset='+offset:'')
+   const url=endpoint+(id?'?id=eq.'+id:method==='GET'?'?select=*,task_notes:pm05_task_notes(id,body,created)&task_notes.order=created.desc,id&order=created.desc,id&limit=500&offset='+offset:'')
    const r=await fetch(url,{cache:"no-store",method,headers,body:JSON.stringify(data),signal:AbortSignal.timeout(15000)})
    if(!r.ok)throw Error(r.status)
    const batch=await r.json()
@@ -499,6 +573,7 @@ async function sync(){
     else if(updated&&(updated.notes!==activeDoc.notes||updated.title!==activeDoc.title))showDocument(updated)
    }
    selected=items.find(x=>x.id===selected?.id)
+   if($('taskNotes').open)renderNotes()
    const scroll=$('list').scrollTop
    render()
    $('list').scrollTop=scroll
