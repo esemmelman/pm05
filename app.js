@@ -57,14 +57,11 @@ function cancelProject(){
  sourceEntry=null
 }
 const hasProject=()=>items.some(x=>x.is_project&&x.id===page)
-let composing=false,docsOpen=false
+let docsOpen=false
 $('tasks').onclick=async()=>{
  if(docsOpen&&!await saveDocument())return
  if(busy)return
- const open=hasProject()&&!composing
- navigate(page===1?0:page)
- composing=open
- render()
+ navigate(page)
 }
 
 let activeDoc,docDirty=false,docTimer,docWrite
@@ -174,8 +171,12 @@ projectName.onkeydown=async e=>{
 }
 function navigate(where){
  docsOpen=false
- composing=false
  cancelAudio()
+ if(page!==where){
+  capture.value=''
+  hint.textContent=''
+  resetDate()
+ }
  page=where
  $('list').scrollTop=0
  selected=null
@@ -207,13 +208,12 @@ function render(){
  if(!container.children.length)container.innerHTML='<small>Double-click in Inbox to add a project.</small>'
  const isCalendar=page===1
  const canAdd=hasProject()
- if(!canAdd&&composing){composing=false;cancelAudio()}
+ if(!canAdd&&(recognition||tapTimer))cancelAudio()
  $('tasks').disabled=!canAdd&&!docsOpen
  $('tasks').title=canAdd||docsOpen?'':'Select a project before adding a task'
- $('quick').hidden=!composing||docsOpen||isCalendar
+ $('quick').hidden=!canAdd||docsOpen
  $('docs').disabled=busy||!canAdd
  $('docs').title=canAdd?'':'Select a project to open Docs'
- $('docs').hidden=composing
  $('docs').setAttribute('aria-pressed',docsOpen)
  $('edit').disabled=$('del').disabled=!selected||busy
  $('add').disabled=busy||!canAdd
@@ -229,7 +229,7 @@ function render(){
  if(docsOpen)return renderDocs()
  if(isCalendar)return calendar(list,rows)
  target(list,x=>move(x,page,x.due))
- if(!rows.length)list.innerHTML='<div class="empty">'+icon(page?'calendar':'inbox')+'<strong>'+(page?'This project is empty':'Your inbox is empty')+'</strong>'+(composing?'Tap above to speak or double-tap to type.':canAdd?'Select Tasks to add an entry.':'Select a project to add a task.')+'</div>'
+ if(!rows.length)list.innerHTML='<div class="empty">'+icon(page?'calendar':'inbox')+'<strong>'+(page?'This project is empty':'Your inbox is empty')+'</strong>'+(canAdd?'Tap above to speak or double-tap to type.':'Select a project to add a task.')+'</div>'
  for(const x of rows)appendEntry(list,x)
 }
 function appendEntry(list,x){
@@ -660,7 +660,7 @@ function preview(){
 capture.oninput=preview
 $('quick').onsubmit=async e=>{
  e.preventDefault()
- if(busy||recognition||!composing||!hasProject()||docsOpen)return
+ if(busy||recognition||!hasProject()||docsOpen)return
  const raw=capture.value
  const {title,due:parsedDue}=parseEntry(raw)
  const due=manualDate||parsedDue
@@ -672,8 +672,7 @@ $('quick').onsubmit=async e=>{
   capture.value=''
   hint.textContent=''
   $('list').scrollTop=0
-  composing=false
-  render()
+
  }
 }
 
@@ -754,7 +753,7 @@ function startAudio(){
    if(recognition!==speech)return
    release()
    if(!ended)speech.abort()
-   if(capture.value.trim()&&composing&&!docsOpen)$('quick').requestSubmit()
+   if(capture.value.trim()&&hasProject()&&!docsOpen)$('quick').requestSubmit()
   },3000)
  }
  speech.onspeechstart=()=>{

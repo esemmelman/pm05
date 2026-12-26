@@ -52,7 +52,7 @@ main.full{width:100%;height:100dvh}
 
 article>.sunken{display:flex;flex-direction:column;overflow:hidden}
 #list,#list.calendar{height:auto;flex:1;min-height:0}
-#quick{display:block;flex:1;min-width:0;padding:0}
+#quick{display:block;flex:none;min-width:0;padding:4px;background:#d4d0c8}
 #quick[hidden],#quick button[hidden],#hint:empty{display:none}
 #quick div{display:flex;gap:4px;align-items:center}
 #quick input{margin:0;font-size:16px;min-width:0;height:42px;padding-left:10px}
@@ -82,8 +82,7 @@ main.full{filter:none;min-height:0}
 
 .switcher{display:flex;gap:6px;margin-bottom:8px}
 #tasks,#docs{margin:0;padding:8px 24px}
-.switcher:has(#quick:not([hidden])) #tasks{height:42px}
-@media(max-width:680px){.switcher:has(#quick:not([hidden])) #tasks{padding:8px 10px}.dateBox{flex-basis:85px;font-size:12px}#capture::placeholder{font-size:12px}}
+@media(max-width:680px){.dateBox{flex-basis:85px;font-size:12px}#capture::placeholder{font-size:12px}}
 #docs[hidden]{display:none}
 #docs[aria-pressed=true]{background:navy;color:white}
 #rich:not([hidden]){display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
@@ -141,12 +140,12 @@ main.full{filter:none;min-height:0}
 <input hidden id="projectName" aria-label="Project name" placeholder="Project name" maxlength="200" enterkeyhint="done">
 <div role="listbox" aria-label="Projects" id="projects"></div>
 </div></aside>
-<article><div class="switcher"><button id="tasks" disabled>Tasks</button><button id="docs" disabled>Docs</button><form id="quick" hidden>
+<article><div class="switcher"><button id="tasks" disabled>Tasks</button><button id="docs" disabled>Docs</button></div><div class="sunken"><form id="quick" hidden>
 <div><input id="capture" aria-label="New Inbox entry" placeholder="Tap to speak or double-tap to type" maxlength="200" autocomplete="off" enterkeyhint="send">
 <label class="dateBox"><span id="dateText">Due date</span><input type="date" aria-label="Due date" id="quickDate"></label>
 <button type="submit" hidden></button>
 </div>
-<small id="hint" role="status"></small></form></div><div class="sunken"><div id="list"></div>
+<small id="hint" role="status"></small></form><div id="list"></div>
 <div id="rich" hidden>
 <div id="docBar"><select id="docPicker" aria-label="Choose document"></select><input id="docTitle" placeholder="Untitled document" aria-label="Document title" maxlength="200"><button id="newDoc">New document</button><button id="deleteDoc" disabled>Delete</button></div>
 <div id="editor"></div></div></div></article>
@@ -170,5 +169,5 @@ main.full{filter:none;min-height:0}
 <div class="actions"><button id="copy">Copy private link</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script src="qrcode.js"></script>
 <script src="vendor/quill/quill.js"></script>
-<script src="app.js?v=16"></script>
+<script src="app.js?v=17"></script>
 </html>
