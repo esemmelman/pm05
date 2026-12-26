@@ -269,8 +269,8 @@ function appendEntry(list,x){
    list.querySelector('.selected')?.classList.remove('selected')
    row.classList.add('selected')
    $('edit').disabled=$('del').disabled=busy
+   openEntry(x)
   }
-  row.ondblclick=()=>page===0?beginProject(x):openEntry(x)
   row.onkeydown=e=>{if(e.key==='Enter')openEntry(x)}
   row.draggable=true
   row.ondragstart=e=>{
