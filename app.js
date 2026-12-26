@@ -86,6 +86,7 @@ function showDocument(doc){
 }
 function renderDocs(){
  const docs=documents()
+ $('deleteDoc').disabled=busy||!activeDoc
  $('count').textContent=docs.length+(docs.length===1?' document':' documents')
  const picker=$('docPicker')
  picker.replaceChildren(...docs.map(d=>new Option(d.title,d.id)))
@@ -119,6 +120,24 @@ async function saveDocument(){
  selected=null
  renderDocs()
  return docDirty?saveDocument():true
+}
+$('deleteDoc').onclick=async()=>{
+ if(busy||!activeDoc)return
+ const id=activeDoc.id
+ if(!await saveDocument()||activeDoc?.id!==id)return
+ if(!confirm('Delete “'+activeDoc.title+'”? This cannot be undone.'))return
+ const index=documents().findIndex(doc=>doc.id===id)
+ $('docBar').inert=true
+ editor.enable(false)
+ try{
+  if(await request('DELETE',undefined,id)){
+   const remaining=documents()
+   showDocument(remaining[index]||remaining.at(-1))
+  }
+ }finally{
+  editor.enable()
+  $('docBar').inert=false
+ }
 }
 $('newDoc').onclick=async()=>{
  if(!await saveDocument())return
@@ -476,7 +495,8 @@ async function sync(){
    items=latest
    if(docsOpen&&activeDoc){
     const updated=documents().find(x=>x.id===activeDoc.id)
-    if(updated&&(updated.notes!==activeDoc.notes||updated.title!==activeDoc.title))showDocument(updated)
+    if(!updated)showDocument(documents()[0])
+    else if(updated&&(updated.notes!==activeDoc.notes||updated.title!==activeDoc.title))showDocument(updated)
    }
    selected=items.find(x=>x.id===selected?.id)
    const scroll=$('list').scrollTop

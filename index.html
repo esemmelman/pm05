@@ -93,7 +93,7 @@ main.full{filter:none;min-height:0}
 #docTitle{flex:2;font-weight:bold}
 #newDoc{white-space:nowrap}
 #list[hidden]{display:none}
-@media(max-width:680px){#docBar{flex-wrap:wrap}#docTitle{flex:1 0 100%;order:3}#rich .ql-toolbar{padding:4px}#rich .ql-formats{margin-right:3px}}
+@media(max-width:680px){#docBar{flex-wrap:wrap}#docBar button{padding:8px}#docTitle{flex:1 0 100%;order:3}#rich .ql-toolbar{padding:4px}#rich .ql-formats{margin-right:3px}}
 #rich .ql-toolbar{background:#eee;border:1px solid #888}
 #rich button{box-shadow:none}
 #rich button.ql-active{background:#d3e4ff}
@@ -125,7 +125,7 @@ main.full{filter:none;min-height:0}
 </div>
 <small id="hint" role="status"></small></form></div><div class="sunken"><div id="list"></div>
 <div id="rich" hidden>
-<div id="docBar"><select id="docPicker" aria-label="Choose document"></select><input id="docTitle" placeholder="Untitled document" aria-label="Document title" maxlength="200"><button id="newDoc">New document</button></div>
+<div id="docBar"><select id="docPicker" aria-label="Choose document"></select><input id="docTitle" placeholder="Untitled document" aria-label="Document title" maxlength="200"><button id="newDoc">New document</button><button id="deleteDoc" disabled>Delete</button></div>
 <div id="editor"></div></div></div></article>
 </section>
 <footer><span id="count"></span><span id="mode">Saved in this browser</span><span id="today"></span></footer>
@@ -145,5 +145,5 @@ main.full{filter:none;min-height:0}
 <div class="actions"><button id="copy">Copy private link</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script src="qrcode.js"></script>
 <script src="vendor/quill/quill.js"></script>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 </html>
