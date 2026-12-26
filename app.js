@@ -240,6 +240,14 @@ function appendEntry(list,x){
   notes.onclick=e=>{e.stopPropagation();openNotes(x)}
   notes.ondblclick=notes.onkeydown=e=>e.stopPropagation()
   row.insertBefore(notes,date)
+  const remove=document.createElement('button')
+  remove.className='deleteTask'
+  remove.textContent='Delete'
+  remove.setAttribute('aria-label','Delete task '+x.title)
+  remove.disabled=busy
+  remove.onclick=e=>{e.stopPropagation();deleteTask(x)}
+  remove.ondblclick=remove.onkeydown=e=>e.stopPropagation()
+  row.insertBefore(remove,date)
   date.textContent=x.due?new Date(x.due+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'—'
   check.checked=x.done
   check.disabled=busy
@@ -492,7 +500,13 @@ function openEntry(x,date=today()){
 }
 $('add').onclick=()=>openEntry()
 $('edit').onclick=()=>openEntry(selected)
-$('del').onclick=()=>{if(confirm('Delete “'+selected.title+'”?'))request('DELETE',undefined,selected.id)}
+function deleteTask(task){
+ if(!task||task.is_document||task.is_project||busy)return
+ if(confirm('Delete “'+task.title+'” and all its notes? This cannot be undone.')){
+  request('DELETE',undefined,task.id)
+ }
+}
+$('del').onclick=()=>deleteTask(selected)
 form.oninput=()=>{
  dirty=true
  $('status').textContent='Editing…'
