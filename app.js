@@ -17,7 +17,7 @@ history.replaceState(null,'',location.pathname)
 const endpoint='https://fgomaujsdblpzxhnnqrg.supabase.co/rest/v1/pm05_entries'
 const headers={apikey:'sb_publishable_JOUqLZDnfGu_yCa6k6FVDQ_AYwpr72i','x-pm05':workspace,'Content-Type':'application/json',Prefer:'return=representation'}
 let items=[],page=0,selected,editing,busy=false
-const tabs=[...document.querySelectorAll('aside button')]
+const tabs=[...document.querySelectorAll('.view')]
 $('today').textContent=new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})
 $('account').hidden=false
 $('account').style.display='flex'
@@ -37,30 +37,91 @@ $('account').onclick=()=>{
  $('pair').showModal()
 }
 window.addEventListener('hashchange',()=>{if(location.hash)location.reload()})
+
+const projectName=$('projectName')
+const projects=()=>items.filter(x=>x.is_project).sort((a,b)=>a.title.localeCompare(b.title))
+const locationOf=x=>x.project_id||x.bucket
+const entries=where=>items.filter(x=>!x.is_project&&locationOf(x)===where)
+let sourceEntry=null
+function beginProject(x){
+ if(busy)return
+ sourceEntry=x||null
+ projectName.hidden=false
+ projectName.value=x?.title||''
+ $('projectBox').scrollTop=0
+ projectName.focus()
+ projectName.select()
+}
+function cancelProject(){
+ projectName.hidden=true
+ sourceEntry=null
+}
+$('newProject').onclick=()=>beginProject()
+$('projectBox').ondblclick=e=>{if(!e.target.closest('button,input'))beginProject()}
+document.querySelector('article').ondblclick=e=>{
+ if(page===0&&!e.target.closest('.row,button'))beginProject()
+}
+projectName.onkeydown=async e=>{
+ if(e.isComposing)return
+ if(e.key==='Escape')return cancelProject()
+ const title=projectName.value.trim()
+ if(e.key!=='Enter'||!title||busy||projectName.readOnly)return
+ e.preventDefault()
+ const source=sourceEntry
+ const id=crypto.randomUUID()
+ projectName.readOnly=true
+ const ok=await request('POST',{workspace,id,title,bucket:0,is_project:true})
+ projectName.readOnly=false
+ if(!ok)return
+ cancelProject()
+ if(source)await request('PATCH',{project_id:id},source.id)
+ navigate(id)
+}
+function navigate(where){
+ if(where===1&&recognition)recognition.stop()
+ page=where
+ selected=null
+ render()
+}
+function navigation(button,where){
+ button.classList.toggle('active',page===where)
+ button.setAttribute(button.classList.contains('view')?'aria-pressed':'aria-selected',page===where)
+ button.onclick=()=>navigate(where)
+ target(button,x=>move(x,where,where===1?x.due||today():x.due))
+}
 function render(){
- tabs.forEach((t,i)=>{
-  t.classList.toggle('active',page===i)
-  t.setAttribute('aria-selected',page===i)
-  t.querySelector('span').textContent=items.filter(x=>x.bucket===i).length
-  t.onclick=()=>{if(i&&recognition)recognition.stop();page=i;selected=null;render()}
- })
- $('quick').hidden=!!page
+ tabs.forEach(navigation)
+ const container=$('projects')
+ container.replaceChildren()
+ for(const project of projects()){
+  const button=document.createElement('button')
+  button.setAttribute('role','option')
+  button.innerHTML=icon('folder')
+  button.append(document.createTextNode(project.title))
+  const count=document.createElement('span')
+  count.textContent=entries(project.id).length
+  button.append(count)
+  navigation(button,project.id)
+  container.append(button)
+ }
+ if(!container.children.length)container.innerHTML='<small>Double-click in Inbox to add a project.</small>'
+ const isCalendar=page===1
+ $('quick').hidden=isCalendar
  $('send').disabled=busy||!!recognition
- $('heading').textContent=page?'Calendar':'Inbox'
+ $('heading').textContent=isCalendar?'Calendar':projects().find(p=>p.id===page)?.title||'Inbox'
  $('edit').disabled=$('del').disabled=!selected||busy
  $('add').disabled=busy
- const rows=items.filter(x=>x.bucket===page)
+ const rows=entries(page)
  rows.sort((a,b)=>position(a)-position(b))
  $('count').textContent=rows.length+' '+(rows.length===1?'entry':'entries')+'  •  '+rows.filter(x=>x.done).length+' completed'
  const list=$('list')
  list.replaceChildren()
- document.querySelector('.labels').hidden=!!page
- list.classList.toggle('calendar',!!page)
- tabs.forEach((tab,i)=>target(tab,x=>move(x,i,i?x.due||today():x.due)))
+ document.querySelector('.labels').hidden=isCalendar
+ list.classList.toggle('calendar',isCalendar)
  list.ondragover=list.ondrop=null
- if(page)return calendar(list,rows)
- target(list,x=>move(x,0,x.due))
- if(!rows.length)list.innerHTML='<div class="empty">'+icon(page?'calendar':'inbox')+'<strong>'+(page?'Nothing scheduled':'Your inbox is empty')+'</strong>Type above or tap the microphone.</div>'
+ if(isCalendar)return calendar(list,rows)
+ target(list,x=>move(x,page,x.due))
+ if(!rows.length)list.innerHTML='<div class="empty">'+icon(page?'calendar':'inbox')+'<strong>'+(page?'This project is empty':'Your inbox is empty')+'</strong>Type above or tap the microphone.</div>'
  for(const x of rows)appendEntry(list,x)
 }
 function appendEntry(list,x){
@@ -83,7 +144,7 @@ function appendEntry(list,x){
    row.classList.add('selected')
    $('edit').disabled=$('del').disabled=busy
   }
-  row.ondblclick=()=>openEntry(x)
+  row.ondblclick=()=>page===0?beginProject(x):openEntry(x)
   row.onkeydown=e=>{if(e.key==='Enter')openEntry(x)}
   row.draggable=true
   row.ondragstart=e=>{
@@ -92,7 +153,7 @@ function appendEntry(list,x){
    e.dataTransfer.effectAllowed='move'
   }
   row.ondragend=clearDrag
-  target(row,(source,e)=>move(source,x.bucket,x.bucket?x.due:source.due,x,e.clientY>row.getBoundingClientRect().top+row.offsetHeight/2))
+  target(row,(source,e)=>move(source,locationOf(x),x.bucket?x.due:source.due,x,e.clientY>row.getBoundingClientRect().top+row.offsetHeight/2))
   list.append(row)
 }
 async function request(method='GET',data,id){
@@ -110,7 +171,7 @@ async function request(method='GET',data,id){
    if(method!=='DELETE')items.unshift(result[0])
    if($('entry').open)showDestination(result[0])
   }
-  selected=method==='GET'||method==='DELETE'?null:result[0]
+  selected=method==='GET'||method==='DELETE'||result[0]?.is_project?null:result[0]
   $('mode').textContent='Saved in Supabase'
   return true
  }catch(e){
@@ -122,8 +183,8 @@ const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.ge
 const today=()=>iso(new Date())
 let month=new Date(),dragged
 function showDestination(x){
- page=x.bucket
- if(page&&x.due)month=new Date(x.due+'T12:00')
+ page=locationOf(x)
+ if(page===1&&x.due)month=new Date(x.due+'T12:00')
 }
 function calendar(list,rows){
  const year=month.getFullYear(),m=month.getMonth()
@@ -158,7 +219,7 @@ function calendar(list,rows){
   for(const x of rows.filter(x=>x.due===key))appendEntry(cell,x)
   grid.append(cell)
  }
- for(const [label,bucket,group] of [['Undated',1,rows.filter(x=>!x.due)],['Inbox',0,items.filter(x=>!x.bucket).sort((a,b)=>position(a)-position(b))]]){
+ for(const [label,bucket,group] of [['Undated',1,rows.filter(x=>!x.due)],['Inbox',0,entries(0).sort((a,b)=>position(a)-position(b))]]){
   if(!group.length&&bucket)continue
   const tray=document.createElement('div')
   tray.style.cssText='max-height:104px;overflow:auto;flex:none;padding:6px;background:#eee;font-size:13px'
@@ -191,14 +252,17 @@ function target(el,action){
  }
 }
 const position=x=>x.sort_position??-Date.parse(x.created)/1000
-async function move(x,bucket,due,anchor,after){
+function destination(where){
+ return {bucket:where===1?1:0,project_id:typeof where==='string'?where:null}
+}
+async function move(x,where,due,anchor,after){
  if(anchor===x)return
- const group=items.filter(y=>y!==x&&y.bucket===bucket&&(!bucket||y.due===due)).sort((a,b)=>position(a)-position(b))
+ const group=entries(where).filter(y=>y!==x&&(where!==1||y.due===due)).sort((a,b)=>position(a)-position(b))
  const index=anchor?group.indexOf(anchor)+Number(after):group.length
  const left=group[index-1],right=group[index]
  const sort_position=left&&right?(position(left)+position(right))/2:left?position(left)+1024:right?position(right)-1024:0
- if(await request('PATCH',{bucket,due,sort_position},x.id)){
-  showDestination({bucket,due})
+ if(await request('PATCH',{...destination(where),due,sort_position},x.id)){
+  showDestination({...destination(where),due})
   render()
  }
 }
@@ -212,7 +276,9 @@ function openEntry(x,date=today()){
  $('caption').textContent=x?'Edit entry':'Add entry'
  $('title').value=x?.title||''
  $('notes').value=x?.notes||''
- $('bucket').selectedIndex=x?.bucket??page
+ $('bucket').replaceChildren(new Option('Inbox','0'),new Option('Calendar','1'))
+ for(const p of projects())$('bucket').add(new Option(p.title,p.id))
+ $('bucket').value=x?locationOf(x):page
  $('due').value=x?x.due||'':date
  $('status').textContent='Changes save automatically'
  $('entry').showModal()
@@ -241,7 +307,7 @@ async function flush(){
   dirty=false
   saving=true
   $('status').textContent='Saving…'
-  const data={title,notes:$('notes').value,bucket:$('bucket').selectedIndex,due:$('due').value||null}
+  const data={title,notes:$('notes').value,...destination($('bucket').selectedIndex<2?$('bucket').selectedIndex:$('bucket').value),due:$('due').value||null}
   const changed=Object.fromEntries(Object.entries(data).filter(([key,value])=>value!==editing?.[key]))
   const ok=editing?await request('PATCH',changed,draftId):await request('POST',{...data,workspace,id:draftId})
   saving=false
@@ -334,12 +400,12 @@ $('quick').onsubmit=async e=>{
  const {title,due}=parseEntry(raw)
  if(!title)return capture.focus()
  if(title.length>200){hint.textContent='Shorten the entry to 200 characters.';return}
- const ok=await request('POST',{title,due,workspace,id:crypto.randomUUID(),bucket:0})
+ const ok=await request('POST',{title,due,workspace,id:crypto.randomUUID(),...destination(page)})
  if(ok&&capture.value===raw){
   capture.value=''
   hint.textContent=''
   $('list').scrollTop=0
-  if(!page&&!$('entry').open)capture.focus()
+  if(page!==1&&!$('entry').open)capture.focus()
  }
 }
 mic.onclick=()=>{

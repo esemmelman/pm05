@@ -67,19 +67,31 @@ article>.sunken{display:flex;flex-direction:column;overflow:hidden}
 #pair button{margin:auto}
 #qr svg{display:block;margin:auto;width:205px;height:205px;max-height:40vh}
 @media(max-width:480px){nav button{padding:8px 6px}nav button svg{display:none}}
+
+aside h2{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+#newProject{width:26px;height:24px;padding:0;justify-content:center;font-size:19px}
+#projectBox{display:block}
+#projectName{margin:0;font-size:16px}
+#projects button{overflow-wrap:anywhere;text-align:left}
+#projects small{display:block;padding:10px;color:#555;line-height:1.45}
+.view.active{box-shadow:inset 2px 2px #111,inset -2px -2px #fff}
+@media(max-width:680px){#projectBox{min-height:48px;max-height:110px}aside{min-height:0}#projects button{padding:7px}}
 </style>
 <main>
 <header><i data-icon="folder"></i>Project Manager<button class="cap" title="Toggle maximize" onclick="document.querySelector('main').classList.toggle('full')">▣</button></header>
 <nav>
+<button class="view" data-icon="inbox">Inbox</button>
+<button class="view" data-icon="calendar">Calendar</button>
 <button id="add"><i data-icon="add"></i>Add entry</button>
 <button id="edit"><i data-icon="edit"></i>Edit</button>
 <button id="del"><i data-icon="del"></i>Delete</button>
 <button class="push" id="account" hidden style="display:none">Sign in</button>
 </nav>
 <section>
-<aside><h2>Lists</h2><div class="sunken" role="listbox" aria-label="Lists">
-<button role="option" data-icon="inbox">Inbox<span></span></button>
-<button role="option" data-icon="calendar">One offs<span></span></button>
+<aside><h2>Projects <button id="newProject" title="Add project" aria-label="Add project">+</button></h2>
+<div class="sunken" id="projectBox">
+<input hidden id="projectName" aria-label="Project name" placeholder="Project name" maxlength="200" enterkeyhint="done">
+<div role="listbox" aria-label="Projects" id="projects"></div>
 </div></aside>
 <article><h2 id="heading">Inbox</h2><div class="sunken"><div class="labels"><div>Entry</div><div>Due date</div></div><form id="quick">
 <div><input id="capture" aria-label="New Inbox entry" placeholder="Type an entry or tap the mic" maxlength="200" autocomplete="off" enterkeyhint="send">
@@ -102,5 +114,5 @@ article>.sunken{display:flex;flex-direction:column;overflow:hidden}
 <p>Keep this link private. Anyone with it can read and edit this workspace. Opening it switches workspaces without merging existing entries.</p>
 <div class="actions"><button id="copy">Copy private link</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script src="qrcode.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </html>
