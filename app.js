@@ -60,7 +60,7 @@ let composing=false,docsOpen=false
 $('tasks').onclick=()=>{
  if(busy)return
  const open=!composing
- navigate(0)
+ navigate(page===1?0:page)
  composing=open
  render()
 }
@@ -82,7 +82,7 @@ function renderDocs(list){
   card.className='docCard'
   card.innerHTML='<strong></strong><span></span>'
   card.firstChild.textContent=doc.title
-  card.lastChild.textContent=doc.notes
+  card.lastChild.textContent=readDocument(doc.notes).map(op=>op.insert).join('')
   card.onclick=()=>openEntry(doc)
   list.lastChild.append(card)
  }
@@ -112,13 +112,16 @@ function navigate(where){
  composing=false
  cancelAudio()
  page=where
+ $('list').scrollTop=0
  selected=null
  render()
 }
 function navigation(button,where){
- button.classList.toggle('active',page===where)
- button.setAttribute(button.classList.contains('view')?'aria-pressed':'aria-selected',page===where)
- button.onclick=()=>navigate(where)
+ button.classList.toggle('active',!docsOpen&&page===where)
+ button.setAttribute(button.classList.contains('view')?'aria-pressed':'aria-selected',!docsOpen&&page===where)
+ const currentProject=typeof where==='string'&&page===where&&!docsOpen
+ if(currentProject)button.title='Click again to return to Inbox'
+ button.onclick=()=>navigate(currentProject?0:where)
  target(button,x=>move(x,where,where===1?x.due||today():x.due))
 }
 function render(){
@@ -298,6 +301,40 @@ async function move(x,where,due,anchor,after){
   render()
  }
 }
+// Store text operations, never executable HTML. Legacy notes are plain text.
+const richPrefix='pm05:rich:v1:'
+const formats=['header','bold','italic','underline','strike','list','align','blockquote']
+function readDocument(value){
+ if(value.startsWith(richPrefix)){
+  try{
+   const ops=JSON.parse(value.slice(richPrefix.length))
+   if(Array.isArray(ops)&&ops.every(op=>typeof op.insert==='string')){
+    return ops.map(op=>({
+     insert:op.insert,
+     attributes:Object.fromEntries(Object.entries(op.attributes||{}).filter(([k,v])=>
+      formats.includes(k)&&[true,1,2,3,'ordered','bullet','center','right','justify'].includes(v)))
+    }))
+   }
+  }catch{}
+ }
+ return [{insert:value}]
+}
+let editor
+function loadDocument(value){
+ if(!editor){
+  editor=new Quill('#editor',{
+   theme:'snow',formats,
+   modules:{toolbar:[[{header:[1,2,3,false]}],['bold','italic','underline','strike'],
+    [{list:'ordered'},{list:'bullet'},'blockquote'],[{align:[]}],['clean']]}
+  })
+  editor.root.setAttribute('aria-label','Document body')
+  editor.root.setAttribute('role','textbox')
+  editor.root.setAttribute('aria-multiline','true')
+  editor.on('text-change',(_delta,_old,source)=>{if(source==='user')form.oninput()})
+ }
+ editor.setContents(readDocument(value),'silent')
+ editor.history.clear()
+}
 const form=document.querySelector('#entry form')
 let timer,dirty,saving,closing,draftId
 function openEntry(x,date=today()){
@@ -311,7 +348,10 @@ function openEntry(x,date=today()){
  $('bucket').parentElement.hidden=$('due').parentElement.hidden=docsOpen
  $('caption').textContent=docsOpen?(x?'Edit document':'New document'):(x?'Edit entry':'Add entry')
  $('title').value=x?.title||''
- $('notes').value=x?.notes||''
+ $('notes').parentElement.hidden=docsOpen
+ $('rich').hidden=!docsOpen
+ $('notes').value=docsOpen?'':x?.notes||''
+ if(docsOpen)loadDocument(x?.notes||'')
  $('bucket').replaceChildren(new Option('Inbox','0'),new Option('Calendar','1'))
  for(const p of projects())$('bucket').add(new Option(p.title,p.id))
  $('bucket').value=x?locationOf(x):page
@@ -343,7 +383,7 @@ async function flush(){
   dirty=false
   saving=true
   $('status').textContent='Saving…'
-  const data=docsOpen?{title,notes:$('notes').value,bucket:0,is_document:true}:{title,notes:$('notes').value,...destination($('bucket').selectedIndex<2?$('bucket').selectedIndex:$('bucket').value),due:$('due').value||null}
+  const data=docsOpen?{title,notes:richPrefix+JSON.stringify(editor.getContents().ops),bucket:0,is_document:true}:{title,notes:$('notes').value,...destination($('bucket').selectedIndex<2?$('bucket').selectedIndex:$('bucket').value),due:$('due').value||null}
   const changed=Object.fromEntries(Object.entries(data).filter(([key,value])=>value!==editing?.[key]))
   const ok=editing?await request('PATCH',changed,draftId):await request('POST',{...data,workspace,id:draftId})
   saving=false
@@ -361,7 +401,7 @@ async function flush(){
 }
 function finish(e){
  e.preventDefault()
- if(!editing&&!saving&&!$('title').value.trim()&&!$('notes').value.trim())dirty=false
+ if(!editing&&!saving&&!$('title').value.trim()&&!(docsOpen?editor.getText():$('notes').value).trim())dirty=false
  closing=true
  flush()
 }

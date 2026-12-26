@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tasks</title>
-<style>
+<link rel="stylesheet" href="vendor/quill/quill.snow.css"><style>
 *{box-sizing:border-box}body{margin:0;background:#008481;color:#171717;font:15px Tahoma,Arial,sans-serif;display:grid;place-items:center;min-height:100dvh}
 main,button,dialog,.cap{background:#d4d0c8;border:0;box-shadow:inset 1px 1px #fff,inset -1px -1px #111,inset 2px 2px #eee,inset -2px -2px #808080}
 main{width:min(1080px,94vw);height:min(700px,89dvh);min-height:420px;padding:5px;display:flex;flex-direction:column;filter:drop-shadow(5px 6px #00484780)}
@@ -91,7 +91,14 @@ main.full{filter:none;min-height:0}
 .docCard strong{display:block;color:navy;border-bottom:1px solid #bbb;padding-bottom:8px}
 .docCard span{display:block;white-space:pre-wrap;height:9em;overflow:auto;margin-top:10px;line-height:1.5}
 #entry.document{width:min(760px,94vw)}
-.document #notes{height:45dvh;line-height:1.5}
+#rich{min-width:0}
+#rich .ql-toolbar{background:#eee;border:1px solid #888}
+#rich button{box-shadow:none}
+#rich button.ql-active{background:#d3e4ff}
+#rich .ql-toolbar svg{width:18px;height:18px}
+#editor{background:white;height:45dvh;font-size:16px;border:1px inset #aaa}
+#editor .ql-editor{line-height:1.55}
+#entry form{grid-template-columns:minmax(0,1fr)}
 #newDoc{margin:12px 12px 0}
 </style>
 <main class="full">
@@ -121,6 +128,7 @@ main.full{filter:none;min-height:0}
 <dialog id="entry"><header id="caption"></header><form>
 <label><span id="titleLabel">Entry</span><input id="title" required maxlength="200" autofocus></label>
 <label><span id="bodyLabel">Notes</span><textarea id="notes" rows="3"></textarea></label>
+<div id="rich" hidden><div id="editor"></div></div>
 <label>List<select id="bucket"><option>Inbox</option><option>One offs</option></select></label>
 <label>Due date<input type="date" id="due"></label>
 <div class="actions"><small id="status" role="status"></small><button type="submit">Done</button></div>
@@ -131,5 +139,6 @@ main.full{filter:none;min-height:0}
 <p>Keep this link private. Anyone with it can read and edit this workspace. Opening it switches workspaces without merging existing entries.</p>
 <div class="actions"><button id="copy">Copy private link</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script src="qrcode.js"></script>
-<script src="app.js?v=8"></script>
+<script src="vendor/quill/quill.js"></script>
+<script src="app.js?v=9"></script>
 </html>
