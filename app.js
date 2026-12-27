@@ -266,7 +266,7 @@ function render(){
  $('del').disabled=busy||noteSaving
  $('add').disabled=busy||!canAdd
  const rows=entries(page)
- rows.sort((a,b)=>position(a)-position(b))
+ rows.sort(taskOrder)
  $('count').textContent=rows.length+' '+(rows.length===1?'entry':'entries')+'  •  '+rows.filter(x=>x.done).length+' completed'
  const list=$('list')
  list.replaceChildren()
@@ -325,7 +325,8 @@ function appendEntry(list,x){
    e.dataTransfer.effectAllowed='move'
   }
   row.ondragend=clearDrag
-  target(row,(source,e)=>move(source,locationOf(x),x.bucket?x.due:source.due,x,e.clientY>row.getBoundingClientRect().top+row.offsetHeight/2))
+  target(row,(source,e)=>move(source,locationOf(x),source.due,x,e.clientY>row.getBoundingClientRect().top+row.offsetHeight/2),
+   source=>source.due===x.due&&locationOf(source)===locationOf(x))
   list.append(row)
 }
 let noteTaskId,noteSaving=false
@@ -430,7 +431,7 @@ function renderAgenda(list){
  const rows=single?entries(page):items.filter(x=>!x.is_document&&!x.is_project)
  const byName=(a,b)=>a.localeCompare(b,'en',{sensitivity:'base',numeric:true})
  rows.sort((a,b)=>(a.due||'z').localeCompare(b.due||'z')||
-  (single?position(a)-position(b):byName(a.title,b.title)||byName(names.get(a.project_id)||'Inbox',names.get(b.project_id)||'Inbox')))
+  (single?taskOrder(a,b):byName(a.title,b.title)||byName(names.get(a.project_id)||'Inbox',names.get(b.project_id)||'Inbox')))
  if(single){
   const heading=document.createElement('h3')
   heading.textContent=names.get(page)
@@ -506,7 +507,7 @@ function calendar(list,rows){
   for(const x of rows.filter(x=>x.due===key))appendEntry(cell,x)
   grid.append(cell)
  }
- for(const [label,bucket,group] of [['Undated',1,rows.filter(x=>!x.due)],['Inbox',0,entries(0).sort((a,b)=>position(a)-position(b))]]){
+ for(const [label,bucket,group] of [['Undated',1,rows.filter(x=>!x.due)],['Inbox',0,entries(0).sort(taskOrder)]]){
   if(!group.length&&bucket)continue
   const tray=document.createElement('div')
   tray.style.cssText='max-height:104px;overflow:auto;flex:none;padding:6px;background:#eee;font-size:13px'
@@ -520,11 +521,15 @@ function clearDrag(){
  dragged=null
  document.querySelectorAll('.over').forEach(el=>el.classList.remove('over'))
 }
-function target(el,action){
+function target(el,action,accepts=()=>true){
  el.ondragover=e=>{
   if(!dragged||busy)return
-  e.preventDefault()
   e.stopPropagation()
+  if(!accepts(dragged)){
+   e.dataTransfer.dropEffect='none'
+   return
+  }
+  e.preventDefault()
   document.querySelector('.over')?.classList.remove('over')
   el.classList.add('over')
  }
@@ -535,16 +540,19 @@ function target(el,action){
   e.stopPropagation()
   const source=dragged
   clearDrag()
-  action(source,e)
+  if(accepts(source))action(source,e)
  }
 }
 const position=x=>x.sort_position??-Date.parse(x.created)/1000
+function taskOrder(a,b){
+ return (a.due||'z').localeCompare(b.due||'z')||position(a)-position(b)||a.id.localeCompare(b.id)
+}
 function destination(where){
  return {bucket:where===1?1:0,project_id:typeof where==='string'?where:null}
 }
 async function move(x,where,due,anchor,after){
- if(anchor===x)return
- const group=entries(where).filter(y=>y!==x&&(where!==1||y.due===due)).sort((a,b)=>position(a)-position(b))
+ if(anchor===x||anchor&&anchor.due!==x.due)return
+ const group=entries(where).filter(y=>y!==x&&y.due===due).sort(taskOrder)
  const index=anchor?group.indexOf(anchor)+Number(after):group.length
  const left=group[index-1],right=group[index]
  const sort_position=left&&right?(position(left)+position(right))/2:left?position(left)+1024:right?position(right)-1024:0
