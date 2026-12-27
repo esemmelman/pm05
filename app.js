@@ -258,6 +258,7 @@ function render(){
  $('tasks').disabled=!canAdd&&!docsOpen
  $('tasks').title=canAdd||docsOpen?'':'Select a project before adding a task'
  $('flowToggle').hidden=!agendaOpen||!canAdd
+ if($('flowDialog').open&&(!agendaOpen||$('flowDialog').dataset.project!==page))$('flowDialog').close()
  $('agenda').setAttribute('aria-pressed',agendaOpen)
  $('quick').hidden=!canAdd||docsOpen||agendaOpen
  $('docs').disabled=busy||!canAdd
@@ -974,21 +975,57 @@ function startAudio(){
 request()
 
 const flowDialog=$('flowDialog'),flowResults=$('flowResults')
-let flowRequest
+let flowRequest,flowDrag
+const flowTitle=$('flowTitle')
+function placeFlow(left,top){
+ const box=flowDialog.getBoundingClientRect()
+ flowDialog.style.right='auto'
+ flowDialog.style.left=Math.max(0,Math.min(left,innerWidth-box.width))+'px'
+ flowDialog.style.top=Math.max(0,Math.min(top,innerHeight-box.height))+'px'
+}
+function fitFlow(){
+ if(!flowDialog.open)return
+ const box=flowDialog.getBoundingClientRect()
+ placeFlow(box.left,box.top)
+}
+flowTitle.onpointerdown=e=>{
+ if(e.button!==0||flowDrag)return
+ const box=flowDialog.getBoundingClientRect()
+ flowDrag={id:e.pointerId,x:e.clientX-box.left,y:e.clientY-box.top}
+ flowTitle.setPointerCapture(e.pointerId)
+}
+flowTitle.onpointermove=e=>{
+ if(flowDrag?.id===e.pointerId)placeFlow(e.clientX-flowDrag.x,e.clientY-flowDrag.y)
+}
+flowTitle.onlostpointercapture=()=>{flowDrag=null}
+flowTitle.onkeydown=e=>{
+ const delta={ArrowUp:[0,-16],ArrowDown:[0,16],ArrowLeft:[-16,0],ArrowRight:[16,0]}[e.key]
+ if(!delta)return
+ e.preventDefault()
+ const box=flowDialog.getBoundingClientRect()
+ placeFlow(box.left+delta[0],box.top+delta[1])
+}
+window.addEventListener('resize',fitFlow)
+new ResizeObserver(fitFlow).observe(flowDialog)
 $('flowClose').onclick=()=>flowDialog.close()
 flowDialog.onclose=()=>{
+ if(flowDialog.open)return
+ flowDrag=null
  flowRequest?.abort()
  $('dayflow').checked=false
  flowResults.replaceChildren()
 }
 $('dayflow').onchange=async()=>{
  const project=projects().find(p=>p.id===page)
- if(!project||!agendaOpen||!$('dayflow').checked)return
+ if(!$('dayflow').checked){flowDialog.close();return}
+ if(!project||!agendaOpen)return
  const dated=entries(page).filter(x=>x.due)
  const dates=[...new Set(dated.map(x=>x.due))].sort()
  $('flowTitle').textContent='DayFlow — '+project.title
  flowResults.textContent=dates.length?'Checking DayFlow…':'No tasks with due dates in this project.'
- flowDialog.showModal()
+ flowDialog.dataset.project=project.id
+ flowDialog.show()
+ fitFlow()
  if(!dates.length)return
  const controller=new AbortController()
  flowRequest=controller
