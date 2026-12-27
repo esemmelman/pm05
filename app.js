@@ -795,6 +795,7 @@ $('entry').addEventListener('close',sync)
 const capture=$('capture'),hint=$('hint')
 function parseEntry(value){
  const text=value.trim()
+ if(manualDate===null)return {title:text,due:null}
  const match=text.match(/^(.+?)\s+(?:(?:on|by|due)\s+)?(today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday)[.!?]?$/i)
  if(!match)return {title:text,due:today()}
  const date=new Date()
@@ -808,25 +809,32 @@ const quickDate=$('quickDate')
 let manualDate=''
 function resetDate(){
  manualDate=''
+ $('noDue').setAttribute('aria-pressed','false')
  quickDate.value=today()
  $('dateText').textContent='Due date'
 }
 resetDate()
-quickDate.onpointerdown=()=>{if(!manualDate)quickDate.value=today()}
+$('noDue').onclick=()=>{
+ if(manualDate===null)resetDate()
+ else{quickDate.value='';quickDate.onchange()}
+ preview()
+}
+quickDate.onpointerdown=()=>{if(manualDate==='')quickDate.value=today()}
 quickDate.onclick=e=>{
  if(quickDate.showPicker){
   try{quickDate.showPicker();e.preventDefault()}catch{}
  }
 }
 quickDate.onchange=()=>{
- manualDate=quickDate.value
+ manualDate=quickDate.value||null
+ $('noDue').setAttribute('aria-pressed',manualDate===null)
  if(manualDate)$('dateText').textContent=new Date(manualDate+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
- else resetDate()
+ else $('dateText').textContent='Due date'
  preview()
 }
 function preview(){
  const {title,due}=parseEntry(capture.value)
- hint.textContent=title?'Due '+(manualDate||due)+' · Press Enter to add':''
+ hint.textContent=title?(due?'Due '+(manualDate||due):'No due date')+' · Press Enter to add':''
 }
 capture.oninput=preview
 $('quick').onsubmit=async e=>{
@@ -834,7 +842,7 @@ $('quick').onsubmit=async e=>{
  if(busy||recognition||!hasProject()||docsOpen)return
  const raw=capture.value
  const {title,due:parsedDue}=parseEntry(raw)
- const due=manualDate||parsedDue
+ const due=manualDate===''?parsedDue:manualDate
  if(!title)return capture.focus()
  if(title.length>200){hint.textContent='Shorten the entry to 200 characters.';return}
  const ok=await request('POST',{title:taskTitle(title),due,workspace,id:crypto.randomUUID(),...destination(page)})

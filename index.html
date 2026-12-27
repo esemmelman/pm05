@@ -57,7 +57,7 @@ article>.sunken{display:flex;flex-direction:column;overflow:hidden}
 #quick div{display:flex;gap:4px;align-items:center}
 @media(min-width:681px){
  article>.sunken{container-type:inline-size;--date-start:clamp(260px,40cqi,420px)}
- #quick div{display:grid;grid-template-columns:calc(var(--date-start) - 8px) 125px}
+ #quick div{display:grid;grid-template-columns:calc(var(--date-start) - 8px) 125px max-content}
  #list:not(.agenda):not(.calendar) .row{display:grid;grid-template-columns:17px calc(var(--date-start) - 36px) minmax(0,1fr)}
  #list:not(.agenda):not(.calendar) .row time{width:auto;text-align:left;padding-left:8px}
 }
@@ -154,6 +154,10 @@ main.full{filter:none;min-height:0}
  #list.agenda time small{display:block;font-size:12px}
 }
 @media(min-width:481px) and (max-width:680px){#list:not(.agenda):not(.calendar) .row time{width:195px}}
+
+#noDue{height:30px;padding:0 10px;font-size:13px;white-space:nowrap}
+#noDue[aria-pressed=true]{background:navy;color:white;box-shadow:inset 2px 2px #333}
+@media(max-width:480px){#noDue{font-size:12px;padding:0 6px}}
 </style>
 <main class="full">
 <nav hidden style="display:none">
@@ -171,6 +175,7 @@ main.full{filter:none;min-height:0}
 <article><div class="switcher"><button id="tasks" disabled>Tasks</button><button id="docs" disabled>Docs</button><button id="agenda">Calendar</button></div><div class="sunken"><form id="quick" hidden>
 <div><input id="capture" aria-label="Tap to speak, tap again to stop" placeholder="Tap to speak" maxlength="200" autocomplete="off" enterkeyhint="send">
 <label class="dateBox"><span id="dateText">Due date</span><input type="date" aria-label="Due date" id="quickDate"></label>
+<button id="noDue" type="button" aria-pressed="false">No due date</button>
 <button type="submit" hidden></button>
 </div>
 <small id="hint" role="status"></small></form><div id="list"></div>
@@ -203,5 +208,5 @@ main.full{filter:none;min-height:0}
 <div class="actions"><button id="copy">Copy private link</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script src="qrcode.js"></script>
 <script src="vendor/quill/quill.js"></script>
-<script src="app.js?v=28"></script>
+<script src="app.js?v=29"></script>
 </html>
