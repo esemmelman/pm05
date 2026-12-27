@@ -55,6 +55,12 @@ article>.sunken{display:flex;flex-direction:column;overflow:hidden}
 #quick{display:block;flex:none;min-width:0;padding:4px;background:#d4d0c8}
 #quick[hidden],#quick button[hidden],#hint:empty{display:none}
 #quick div{display:flex;gap:4px;align-items:center}
+@media(min-width:681px){
+ article>.sunken{container-type:inline-size;--date-start:clamp(260px,40cqi,420px)}
+ #quick div{display:grid;grid-template-columns:calc(var(--date-start) - 8px) 125px}
+ #list:not(.agenda):not(.calendar) .row{display:grid;grid-template-columns:17px calc(var(--date-start) - 36px) 125px}
+ #list:not(.agenda):not(.calendar) .row time{width:auto;text-align:center}
+}
 #quick input{margin:0;font-size:16px;min-width:0;height:30px;padding:3px 10px}
 #hint{display:block;padding:5px;color:#000080}
 #pair{padding-bottom:14px;text-align:center}
