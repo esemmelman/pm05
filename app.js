@@ -257,6 +257,7 @@ function render(){
  if(!canAdd&&recognition)cancelAudio()
  $('tasks').disabled=!canAdd&&!docsOpen
  $('tasks').title=canAdd||docsOpen?'':'Select a project before adding a task'
+ $('flowToggle').hidden=!agendaOpen||!canAdd
  $('agenda').setAttribute('aria-pressed',agendaOpen)
  $('quick').hidden=!canAdd||docsOpen||agendaOpen
  $('docs').disabled=busy||!canAdd
@@ -423,20 +424,26 @@ function daysLabel(days){
 let agendaDay
 function renderAgenda(list){
  agendaDay=today()
- let count=0
- const project=projects().find(p=>p.id===page)
- const groups=(project?[project]:projects()).map(p=>[p.title,entries(p.id)])
- if(!project&&entries(0).length)groups.push(['Inbox',entries(0)])
- for(const [title,rows] of groups){
-  count+=rows.length
+ const names=new Map(projects().map(p=>[p.id,p.title]))
+ const single=names.has(page)
+ const rows=single?entries(page):items.filter(x=>!x.is_document&&!x.is_project)
+ const byName=(a,b)=>a.localeCompare(b,'en',{sensitivity:'base',numeric:true})
+ rows.sort((a,b)=>(a.due||'z').localeCompare(b.due||'z')||
+  (single?position(a)-position(b):byName(a.title,b.title)||byName(names.get(a.project_id)||'Inbox',names.get(b.project_id)||'Inbox')))
+ if(single){
   const heading=document.createElement('h3')
-  heading.textContent=title
+  heading.textContent=names.get(page)
   list.append(heading)
-  if(!rows.length)list.insertAdjacentHTML('beforeend','<div class="noTasks">No tasks yet.</div>')
-  rows.sort((a,b)=>(a.due||'z').localeCompare(b.due||'z')||position(a)-position(b))
-  for(const task of rows){
+ }
+ for(const task of rows){
    appendEntry(list,task)
    const row=list.lastChild
+   if(!single){
+    const label=document.createElement('small')
+    label.className='projectLabel'
+    label.textContent=' ('+(names.get(task.project_id)||'Inbox')+')'
+    row.querySelector('span').append(label)
+   }
    const time=row.querySelector('time')
    const bar=document.createElement('i')
    bar.className='bar'
@@ -459,10 +466,10 @@ function renderAgenda(list){
    const weekday=dueDate.toLocaleDateString('en-US',{weekday:'short'})
    time.textContent=monthName+'. '+dueDate.getDate()+'  '+weekday+'.'
    time.append(' ',remaining)
-  }
  }
+ const count=rows.length
  $('count').textContent=count+(count===1?' task':' tasks')
- if(!groups.length)list.innerHTML='<div class="empty">No tasks yet.</div>'
+ if(!count)list.insertAdjacentHTML('beforeend','<div class="noTasks">No tasks yet.</div>')
 }
 setInterval(()=>{if(agendaDay!==today())render()},60000)
 function calendar(list,rows){
@@ -965,3 +972,60 @@ function startAudio(){
  try{speech.start()}catch{release();hint.textContent='Voice input unavailable.'}
 }
 request()
+
+const flowDialog=$('flowDialog'),flowResults=$('flowResults')
+let flowRequest
+$('flowClose').onclick=()=>flowDialog.close()
+flowDialog.onclose=()=>{
+ flowRequest?.abort()
+ $('dayflow').checked=false
+ flowResults.replaceChildren()
+}
+$('dayflow').onchange=async()=>{
+ const project=projects().find(p=>p.id===page)
+ if(!project||!agendaOpen||!$('dayflow').checked)return
+ const dated=entries(page).filter(x=>x.due)
+ const dates=[...new Set(dated.map(x=>x.due))].sort()
+ $('flowTitle').textContent='DayFlow — '+project.title
+ flowResults.textContent=dates.length?'Checking DayFlow…':'No tasks with due dates in this project.'
+ flowDialog.showModal()
+ if(!dates.length)return
+ const controller=new AbortController()
+ flowRequest=controller
+ const timeout=setTimeout(()=>controller.abort(),20000)
+ try{
+  const events=[]
+  for(let offset=0;;offset+=500){
+   const url=endpoint.replace('/pm05_entries','/rpc/pm05_calendar_events')+'?limit=500&offset='+offset
+   const response=await fetch(url,{method:'POST',headers:{apikey:headers.apikey,'x-pm05':workspace,'Content-Type':'application/json'},body:JSON.stringify({project:project.id}),cache:'no-store',signal:controller.signal})
+   if(!response.ok)throw Error(response.status)
+   const batch=await response.json()
+   events.push(...batch)
+   if(batch.length<500)break
+  }
+  if(!flowDialog.open||controller!==flowRequest)return
+  flowResults.replaceChildren()
+  function line(tag,text,parent=flowResults){
+   const el=document.createElement(tag)
+   el.textContent=text
+   parent.append(el)
+   return el
+  }
+  for(const date of dates){
+   line('h3',new Date(date+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',year:'numeric'}))
+   line('p','Due — '+dated.filter(x=>x.due===date).map(x=>taskTitle(x.title)).sort().join(', '))
+   const matches=events.filter(x=>x.date===date)
+   if(!matches.length){line('p','No DayFlow events on this date.');continue}
+   const ul=line('ul','')
+   for(const event of matches){
+    const li=line('li','',ul)
+    const time=event.start_time?new Date(date+'T'+event.start_time).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'All day'
+    line('time',time,li)
+    line('span',event.title,li)
+   }
+  }
+  flowResults.scrollTop=0
+ }catch{
+  if(flowDialog.open&&controller===flowRequest)flowResults.textContent='Could not load DayFlow. Close this window and try again.'
+ }finally{clearTimeout(timeout)}
+}

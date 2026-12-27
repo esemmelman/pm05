@@ -165,6 +165,18 @@ main.full{filter:none;min-height:0}
 .taskDate span:nth-child(2){text-align:right}
 .taskDate span:last-child{white-space:nowrap}
 
+
+#flowToggle:not([hidden]){margin-left:auto;display:flex;align-items:center;gap:6px;padding:5px;cursor:pointer}
+#flowDialog{width:min(580px,94vw)}
+#flowDialog header{overflow-wrap:anywhere}
+#flowResults{margin:8px;background:white;max-height:64dvh;overflow:auto;padding:10px;border:2px inset #eee;overflow-wrap:anywhere}
+#flowResults h3{font-size:16px;margin:0;background:#dee9fa;padding:7px;color:navy}
+#flowResults p{margin:7px 0;font-size:14px}
+#flowResults ul{list-style:none;margin:0 0 15px;padding:0}
+#flowResults li{display:grid;grid-template-columns:85px 1fr;gap:6px;padding:7px 0;border-bottom:1px solid #ddd}
+#flowClose{margin:0 8px 8px}
+#list.agenda .projectLabel{font-size:.9em;opacity:.82}
+@media(max-width:480px){.switcher{gap:3px;flex-wrap:wrap}.switcher #tasks,.switcher #docs,.switcher #agenda{padding:8px}#flowToggle:not([hidden]){font-size:13px;padding:2px}}
 </style>
 <main class="full">
 <nav hidden style="display:none">
@@ -179,7 +191,7 @@ main.full{filter:none;min-height:0}
 <input hidden id="projectName" aria-label="Project name" placeholder="Project name" maxlength="200" enterkeyhint="done">
 <div role="listbox" aria-label="Projects" id="projects"></div>
 </div></aside>
-<article><div class="switcher"><button id="tasks" disabled>Tasks</button><button id="docs" disabled>Docs</button><button id="agenda">Calendar</button></div><div class="sunken"><form id="quick" hidden>
+<article><div class="switcher"><button id="tasks" disabled>Tasks</button><button id="docs" disabled>Docs</button><button id="agenda">Calendar</button><label id="flowToggle" hidden><input type="checkbox" id="dayflow">DayFlow</label></div><div class="sunken"><form id="quick" hidden>
 <div><input id="capture" aria-label="Tap to speak, tap again to stop" placeholder="Tap to speak" maxlength="200" autocomplete="off" enterkeyhint="send">
 <label class="dateBox"><span id="dateText">Due date</span><input type="date" aria-label="Due date" id="quickDate"></label>
 <button id="noDue" type="button" aria-pressed="false">No due date</button>
@@ -192,6 +204,9 @@ main.full{filter:none;min-height:0}
 </section>
 <footer><span id="count"></span><span id="mode">Saved in this browser</span><span id="today"></span></footer>
 </main>
+<dialog id="flowDialog" aria-labelledby="flowTitle">
+<header id="flowTitle"></header><div id="flowResults" role="status"></div>
+<div class="actions"><button id="flowClose" autofocus>Close</button></div></dialog>
 <dialog id="entry"><header id="caption"></header><form>
 <label><span id="titleLabel">Entry</span><input id="title" required maxlength="200" autofocus></label>
 <div class="entryFields"><label>List<select id="bucket"><option>Inbox</option></select></label>
@@ -216,5 +231,5 @@ main.full{filter:none;min-height:0}
 <div class="actions"><button id="copy">Copy private link</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script src="qrcode.js"></script>
 <script src="vendor/quill/quill.js"></script>
-<script src="app.js?v=32"></script>
+<script src="app.js?v=33"></script>
 </html>

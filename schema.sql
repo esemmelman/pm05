@@ -37,3 +37,24 @@ $$;
 revoke all on function public.pm05_require_project() from public, anon, authenticated;
 create trigger pm05_check_project before insert on public.pm05_entries
 for each row execute function public.pm05_require_project();
+create table public.pm05_dayflow_access(workspace uuid primary key);
+alter table public.pm05_dayflow_access enable row level security;
+revoke all on public.pm05_dayflow_access from public,anon,authenticated;
+grant select on public.pm05_dayflow_access to anon;
+create policy pm05_calendar_read on public.pm05_dayflow_access for select to anon
+using(workspace=(select nullif(current_setting('request.headers',true)::json->>'x-pm05','')::uuid));
+create function public.pm05_calendar_events(project uuid)
+returns table(date date,title text,start_time time)
+language sql stable security invoker set search_path='' as $$
+ select ev.date,ev.title,ev.start_time
+ from public.gantt01_dayflow_dated_20261017 ev
+ where exists (
+  select 1 from public.pm05_entries t
+  join public.pm05_dayflow_access a on a.workspace=t.workspace
+  where t.project_id=project and not t.is_document and not t.is_project and t.due=ev.date
+ )
+ order by ev.date,ev.start_time nulls first,ev.title,ev.id
+$$;
+revoke all on function public.pm05_calendar_events(uuid) from public,anon,authenticated;
+grant execute on function public.pm05_calendar_events(uuid) to anon;
+notify pgrst,'reload schema';
