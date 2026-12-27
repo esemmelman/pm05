@@ -58,3 +58,18 @@ $$;
 revoke all on function public.pm05_calendar_events(uuid) from public,anon,authenticated;
 grant execute on function public.pm05_calendar_events(uuid) to anon;
 notify pgrst,'reload schema';
+create function public.pm05_events_on_day(due_day date)
+returns table(date date,title text,start_time time)
+language sql stable security invoker set search_path='' as $$
+ select ev.date,ev.title,ev.start_time
+ from public.gantt01_dayflow_dated_20261017 ev
+ where ev.date=due_day and exists (
+  select 1 from public.pm05_entries t
+  join public.pm05_dayflow_access a on a.workspace=t.workspace
+  where not t.is_document and not t.is_project and t.due=due_day
+ )
+ order by ev.start_time nulls first,ev.title,ev.id
+$$;
+revoke all on function public.pm05_events_on_day(date) from public,anon,authenticated;
+grant execute on function public.pm05_events_on_day(date) to anon;
+notify pgrst,'reload schema';

@@ -257,8 +257,7 @@ function render(){
  if(!canAdd&&recognition)cancelAudio()
  $('tasks').disabled=!canAdd&&!docsOpen
  $('tasks').title=canAdd||docsOpen?'':'Select a project before adding a task'
- $('flowToggle').hidden=!agendaOpen||!canAdd
- if($('flowDialog').open&&(!agendaOpen||$('flowDialog').dataset.project!==page))$('flowDialog').close()
+ hideDayNote()
  $('agenda').setAttribute('aria-pressed',agendaOpen)
  $('quick').hidden=!canAdd||docsOpen||agendaOpen
  $('docs').disabled=busy||!canAdd
@@ -292,7 +291,8 @@ function appendEntry(list,x){
   const [check,name,date]=row.children
   name.textContent=taskTitle(x.title)
   name.classList.toggle('done',x.done)
-  row.title=x.notes
+  name.title=x.notes
+  if(x.due)bindDate(date,x.due)
   if(x.due&&!agendaOpen){
    const due=new Date(x.due+'T12:00')
    const month=due.toLocaleDateString('en-US',{month:'short'})
@@ -972,97 +972,86 @@ function startAudio(){
  }
  try{speech.start()}catch{release();hint.textContent='Voice input unavailable.'}
 }
-request()
-
-const flowDialog=$('flowDialog'),flowResults=$('flowResults')
-let flowRequest,flowDrag
-const flowTitle=$('flowTitle')
-function placeFlow(left,top){
- const box=flowDialog.getBoundingClientRect()
- flowDialog.style.right='auto'
- flowDialog.style.left=Math.max(0,Math.min(left,innerWidth-box.width))+'px'
- flowDialog.style.top=Math.max(0,Math.min(top,innerHeight-box.height))+'px'
+const dayNote=$('dayNote')
+let noteAnchor,hideTimer,eventRequest
+function hideDayNote(){
+ clearTimeout(hideTimer)
+ eventRequest?.abort()
+ noteAnchor?.removeAttribute('aria-describedby')
+ noteAnchor=null
+ dayNote.hidden=true
 }
-function fitFlow(){
- if(!flowDialog.open)return
- const box=flowDialog.getBoundingClientRect()
- placeFlow(box.left,box.top)
+function delayHide(){
+ clearTimeout(hideTimer)
+ hideTimer=setTimeout(hideDayNote,180)
 }
-flowTitle.onpointerdown=e=>{
- if(e.button!==0||flowDrag)return
- const box=flowDialog.getBoundingClientRect()
- flowDrag={id:e.pointerId,x:e.clientX-box.left,y:e.clientY-box.top}
- flowTitle.setPointerCapture(e.pointerId)
+function positionDayNote(){
+ const box=noteAnchor.getBoundingClientRect()
+ const left=Math.max(8,Math.min(box.left,innerWidth-dayNote.offsetWidth-8))
+ const top=box.bottom+dayNote.offsetHeight+12<=innerHeight?box.bottom+4:box.top-dayNote.offsetHeight-4
+ dayNote.style.left=left+'px'
+ dayNote.style.top=Math.max(8,top)+'px'
 }
-flowTitle.onpointermove=e=>{
- if(flowDrag?.id===e.pointerId)placeFlow(e.clientX-flowDrag.x,e.clientY-flowDrag.y)
-}
-flowTitle.onlostpointercapture=()=>{flowDrag=null}
-flowTitle.onkeydown=e=>{
- const delta={ArrowUp:[0,-16],ArrowDown:[0,16],ArrowLeft:[-16,0],ArrowRight:[16,0]}[e.key]
- if(!delta)return
- e.preventDefault()
- const box=flowDialog.getBoundingClientRect()
- placeFlow(box.left+delta[0],box.top+delta[1])
-}
-window.addEventListener('resize',fitFlow)
-new ResizeObserver(fitFlow).observe(flowDialog)
-$('flowClose').onclick=()=>flowDialog.close()
-flowDialog.onclose=()=>{
- if(flowDialog.open)return
- flowDrag=null
- flowRequest?.abort()
- $('dayflow').checked=false
- flowResults.replaceChildren()
-}
-$('dayflow').onchange=async()=>{
- const project=projects().find(p=>p.id===page)
- if(!$('dayflow').checked){flowDialog.close();return}
- if(!project||!agendaOpen)return
- const dated=entries(page).filter(x=>x.due)
- const dates=[...new Set(dated.map(x=>x.due))].sort()
- $('flowTitle').textContent='DayFlow — '+project.title
- flowResults.textContent=dates.length?'Checking DayFlow…':'No tasks with due dates in this project.'
- flowDialog.dataset.project=project.id
- flowDialog.show()
- fitFlow()
- if(!dates.length)return
+async function showDayNote(anchor,date){
+ clearTimeout(hideTimer)
+ if(noteAnchor===anchor)return
+ hideDayNote()
+ noteAnchor=anchor
+ anchor.setAttribute('aria-describedby','dayNote')
+ dayNote.hidden=false
+ dayNote.textContent='Checking DayFlow…'
+ positionDayNote()
  const controller=new AbortController()
- flowRequest=controller
- const timeout=setTimeout(()=>controller.abort(),20000)
+ eventRequest=controller
+ const timeout=setTimeout(()=>controller.abort(),15000)
  try{
-  const events=[]
-  for(let offset=0;;offset+=500){
-   const url=endpoint.replace('/pm05_entries','/rpc/pm05_calendar_events')+'?limit=500&offset='+offset
-   const response=await fetch(url,{method:'POST',headers:{apikey:headers.apikey,'x-pm05':workspace,'Content-Type':'application/json'},body:JSON.stringify({project:project.id}),cache:'no-store',signal:controller.signal})
-   if(!response.ok)throw Error(response.status)
-   const batch=await response.json()
-   events.push(...batch)
-   if(batch.length<500)break
+  const response=await fetch(endpoint.replace('/pm05_entries','/rpc/pm05_events_on_day'),{
+   method:'POST',headers:{apikey:headers.apikey,'x-pm05':workspace,'Content-Type':'application/json'},
+   body:JSON.stringify({due_day:date}),signal:controller.signal
+  })
+  if(!response.ok)throw Error(response.status)
+  const events=await response.json()
+  if(noteAnchor!==anchor||controller!==eventRequest)return
+  const heading=document.createElement('strong')
+  heading.textContent=new Date(date+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})
+  dayNote.replaceChildren(heading)
+  for(const event of events){
+   if(event.date!==date)continue
+   const line=document.createElement('div')
+   const time=document.createElement('b')
+   time.textContent=event.start_time?new Date(date+'T'+event.start_time).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'All day'
+   line.append(time,document.createTextNode(event.title))
+   dayNote.append(line)
   }
-  if(!flowDialog.open||controller!==flowRequest)return
-  flowResults.replaceChildren()
-  function line(tag,text,parent=flowResults){
-   const el=document.createElement(tag)
-   el.textContent=text
-   parent.append(el)
-   return el
-  }
-  for(const date of dates){
-   line('h3',new Date(date+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',year:'numeric'}))
-   line('p','Due — '+dated.filter(x=>x.due===date).map(x=>taskTitle(x.title)).sort().join(', '))
-   const matches=events.filter(x=>x.date===date)
-   if(!matches.length){line('p','No DayFlow events on this date.');continue}
-   const ul=line('ul','')
-   for(const event of matches){
-    const li=line('li','',ul)
-    const time=event.start_time?new Date(date+'T'+event.start_time).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'All day'
-    line('time',time,li)
-    line('span',event.title,li)
-   }
-  }
-  flowResults.scrollTop=0
+  if(!heading.nextElementSibling)dayNote.append('No DayFlow events on this date.')
+  dayNote.scrollTop=0
+  positionDayNote()
  }catch{
-  if(flowDialog.open&&controller===flowRequest)flowResults.textContent='Could not load DayFlow. Close this window and try again.'
+  if(noteAnchor===anchor&&controller===eventRequest)dayNote.textContent='Could not load DayFlow events.'
  }finally{clearTimeout(timeout)}
 }
+function bindDate(anchor,date){
+ anchor.tabIndex=0
+ anchor.onpointerenter=e=>{if(e.pointerType!=='touch')showDayNote(anchor,date)}
+ anchor.onpointerleave=e=>{if(e.pointerType!=='touch'&&anchor===noteAnchor)delayHide()}
+ anchor.onfocus=()=>{if(anchor.matches(':focus-visible'))showDayNote(anchor,date)}
+ anchor.onblur=()=>{if(noteAnchor===anchor)delayHide()}
+ anchor.onclick=e=>{e.stopPropagation();showDayNote(anchor,date)}
+ anchor.ondblclick=e=>e.stopPropagation()
+ anchor.onkeydown=e=>{
+  if(e.key==='Enter'||e.key===' '){
+   e.stopPropagation()
+   e.preventDefault()
+   showDayNote(anchor,date)
+  }
+ }
+}
+dayNote.onpointerenter=()=>clearTimeout(hideTimer)
+dayNote.onpointerleave=e=>{if(e.pointerType!=='touch')delayHide()}
+document.addEventListener('pointerdown',e=>{
+ if(noteAnchor&&!dayNote.contains(e.target)&&!noteAnchor.contains(e.target))hideDayNote()
+})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideDayNote()})
+$('list').addEventListener('scroll',hideDayNote)
+window.addEventListener('resize',hideDayNote)
+request()
