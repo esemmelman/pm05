@@ -185,6 +185,11 @@ $('docPicker').onchange=async e=>{
  if(await saveDocument())showDocument(documents().find(x=>x.id===id))
  else renderDocs()
 }
+$('projectBox').onclick=async e=>{
+ if(e.target.closest('button,input')||page===0)return
+ if(docsOpen&&!await saveDocument())return
+ navigate(0,agendaOpen)
+}
 $('projectBox').ondblclick=e=>{if(!e.target.closest('button,input'))beginProject()}
 document.querySelector('article').ondblclick=e=>{
  if(!docsOpen&&!agendaOpen&&page===0&&!e.target.closest('.row,button,#quick'))beginProject()
@@ -400,13 +405,13 @@ function renderAgenda(list){
  let count=0
  const project=projects().find(p=>p.id===page)
  const groups=(project?[project]:projects()).map(p=>[p.title,entries(p.id)])
- if(!project)groups.push(['Inbox',entries(0)],['One offs',entries(1)])
+ if(!project)groups.push(...[['Inbox',entries(0)],['One offs',entries(1)]].filter(([,rows])=>rows.length))
  for(const [title,rows] of groups){
-  if(!rows.length)continue
   count+=rows.length
   const heading=document.createElement('h3')
   heading.textContent=title
   list.append(heading)
+  if(!rows.length)list.insertAdjacentHTML('beforeend','<div class="noTasks">No tasks yet.</div>')
   rows.sort((a,b)=>(a.due||'z').localeCompare(b.due||'z')||position(a)-position(b))
   for(const task of rows){
    appendEntry(list,task)
@@ -437,7 +442,7 @@ function renderAgenda(list){
   }
  }
  $('count').textContent=count+(count===1?' task':' tasks')
- if(!count)list.innerHTML='<div class="empty">No tasks yet.</div>'
+ if(!groups.length)list.innerHTML='<div class="empty">No tasks yet.</div>'
 }
 setInterval(()=>{if(agendaOpen&&agendaDay!==today())render()},60000)
 function calendar(list,rows){
