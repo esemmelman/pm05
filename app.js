@@ -291,12 +291,19 @@ function appendEntry(list,x){
   name.textContent=taskTitle(x.title)
   name.classList.toggle('done',x.done)
   row.title=x.notes
-  if(x.due){
+  if(x.due&&!agendaOpen){
    const due=new Date(x.due+'T12:00')
    const month=due.toLocaleDateString('en-US',{month:'short'})
    const weekday=due.toLocaleDateString('en-US',{weekday:'short'})
    date.dateTime=x.due
-   date.textContent=month+' '+due.getDate()+' '+weekday+' · '+daysLabel(daysUntil(x.due))
+   const parts=[month,due.getDate(),weekday,daysLabel(daysUntil(x.due))]
+   date.className='taskDate'
+   date.setAttribute('aria-label',parts.join(' '))
+   for(const part of parts){
+    const cell=document.createElement('span')
+    cell.textContent=part
+    date.append(cell)
+   }
   }else date.textContent='—'
   check.checked=x.done
   check.disabled=busy
