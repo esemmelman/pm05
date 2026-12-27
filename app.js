@@ -234,6 +234,7 @@ function navigation(button,where){
  target(button,x=>move(x,where,where===1?x.due||today():x.due))
 }
 function render(){
+ agendaDay=today()
  tabs.forEach(navigation)
  const container=$('projects')
  container.replaceChildren()
@@ -290,7 +291,13 @@ function appendEntry(list,x){
   name.textContent=taskTitle(x.title)
   name.classList.toggle('done',x.done)
   row.title=x.notes
-  date.textContent=x.due?new Date(x.due+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'—'
+  if(x.due){
+   const due=new Date(x.due+'T12:00')
+   const month=due.toLocaleDateString('en-US',{month:'short'})
+   const weekday=due.toLocaleDateString('en-US',{weekday:'short'})
+   date.dateTime=x.due
+   date.textContent=month+' '+due.getDate()+' '+weekday+' · '+daysLabel(daysUntil(x.due))
+  }else date.textContent='—'
   check.checked=x.done
   check.disabled=busy
   check.onclick=e=>e.stopPropagation()
@@ -399,6 +406,13 @@ function showDestination(x){
  page=locationOf(x)
  if(page===1&&x.due)month=new Date(x.due+'T12:00')
 }
+function daysUntil(date){
+ return Math.round((Date.parse(date)-Date.parse(today()))/86400000)
+}
+function daysLabel(days){
+ if(!days)return 'Today'
+ return Math.abs(days)+(Math.abs(days)===1?' day':' days')+(days<0?' overdue':' away')
+}
 let agendaDay
 function renderAgenda(list){
  agendaDay=today()
@@ -425,7 +439,7 @@ function renderAgenda(list){
    track.append(bar,time)
    row.classList.toggle('finished',task.done)
    if(!task.due){bar.hidden=true;time.textContent='No due date';continue}
-   const days=Math.round((Date.parse(task.due)-Date.parse(agendaDay))/86400000)
+   const days=daysUntil(task.due)
    // Ten percent today, half at 30 days, then approach the end gradually.
    const percent=days<0?5:days<=30?10+40*days/30:100-1500/days
    bar.style.width=percent+'%'
@@ -444,7 +458,7 @@ function renderAgenda(list){
  $('count').textContent=count+(count===1?' task':' tasks')
  if(!groups.length)list.innerHTML='<div class="empty">No tasks yet.</div>'
 }
-setInterval(()=>{if(agendaOpen&&agendaDay!==today())render()},60000)
+setInterval(()=>{if(agendaDay!==today())render()},60000)
 function calendar(list,rows){
  const year=month.getFullYear(),m=month.getMonth()
  const start=new Date(year,m,1).getDay()

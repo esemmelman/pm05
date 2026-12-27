@@ -58,8 +58,8 @@ article>.sunken{display:flex;flex-direction:column;overflow:hidden}
 @media(min-width:681px){
  article>.sunken{container-type:inline-size;--date-start:clamp(260px,40cqi,420px)}
  #quick div{display:grid;grid-template-columns:calc(var(--date-start) - 8px) 125px}
- #list:not(.agenda):not(.calendar) .row{display:grid;grid-template-columns:17px calc(var(--date-start) - 36px) 125px}
- #list:not(.agenda):not(.calendar) .row time{width:auto;text-align:center}
+ #list:not(.agenda):not(.calendar) .row{display:grid;grid-template-columns:17px calc(var(--date-start) - 36px) minmax(0,1fr)}
+ #list:not(.agenda):not(.calendar) .row time{width:auto;text-align:left;padding-left:8px}
 }
 #quick input{margin:0;font-size:16px;min-width:0;height:30px;padding:3px 10px}
 #hint{display:block;padding:5px;color:#000080}
@@ -153,6 +153,7 @@ main.full{filter:none;min-height:0}
  #list.agenda .row time{font-size:12px}
  #list.agenda time small{display:block;font-size:12px}
 }
+@media(min-width:481px) and (max-width:680px){#list:not(.agenda):not(.calendar) .row time{width:195px}}
 </style>
 <main class="full">
 <nav hidden style="display:none">
@@ -202,5 +203,5 @@ main.full{filter:none;min-height:0}
 <div class="actions"><button id="copy">Copy private link</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script src="qrcode.js"></script>
 <script src="vendor/quill/quill.js"></script>
-<script src="app.js?v=27"></script>
+<script src="app.js?v=28"></script>
 </html>
