@@ -65,7 +65,7 @@ function projectIcon(index){
  const color=projectColors[(index+Math.floor(index/projectShapes.length))%projectColors.length]
  return '<svg aria-hidden="true" viewBox="0 0 24 24" stroke="#202538" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" fill="'+color+'">'+shape+'</svg>'
 }
-const locationOf=x=>x.project_id||x.bucket
+const locationOf=x=>x.project_id||0
 const entries=where=>items.filter(x=>!x.is_project&&!x.is_document&&locationOf(x)===where)
 let sourceEntry=null
 function beginProject(x){
@@ -405,7 +405,7 @@ function renderAgenda(list){
  let count=0
  const project=projects().find(p=>p.id===page)
  const groups=(project?[project]:projects()).map(p=>[p.title,entries(p.id)])
- if(!project)groups.push(...[['Inbox',entries(0)],['One offs',entries(1)]].filter(([,rows])=>rows.length))
+ if(!project&&entries(0).length)groups.push(['Inbox',entries(0)])
  for(const [title,rows] of groups){
   count+=rows.length
   const heading=document.createElement('h3')
@@ -647,7 +647,7 @@ function openEntry(x,date=today()){
  noteText.value=''
  $('noteMessage').textContent=''
  renderNotes()
- $('bucket').replaceChildren(new Option('Inbox','0'),new Option('Calendar','1'))
+ $('bucket').replaceChildren(new Option('Inbox','0'))
  for(const p of projects())$('bucket').add(new Option(p.title,p.id))
  $('bucket').disabled=!x
  $('bucket').value=x?locationOf(x):page
@@ -691,7 +691,7 @@ async function flush(){
   dirty=false
   saving=true
   $('status').textContent='Saving…'
-  const data={title:taskTitle(title),notes:$('notes').value,...destination($('bucket').selectedIndex<2?$('bucket').selectedIndex:$('bucket').value),due:$('due').value||null}
+  const data={title:taskTitle(title),notes:$('notes').value,...destination($('bucket').value==='0'?0:$('bucket').value),due:$('due').value||null}
   const changed=Object.fromEntries(Object.entries(data).filter(([key,value])=>value!==editing?.[key]))
   const ok=editing?await request('PATCH',changed,draftId):await request('POST',{...data,workspace,id:draftId})
   saving=false
