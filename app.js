@@ -206,8 +206,8 @@ projectName.onkeydown=async e=>{
  if(source)await request('PATCH',{project_id:id},source.id)
  navigate(id)
 }
-function navigate(where){
- agendaOpen=false
+function navigate(where,keepAgenda=false){
+ agendaOpen=keepAgenda
  docsOpen=false
  cancelAudio()
  if(page!==where){
@@ -223,9 +223,9 @@ function navigate(where){
 function navigation(button,where){
  button.classList.toggle('active',page===where)
  button.setAttribute(button.classList.contains('view')?'aria-pressed':'aria-selected',page===where)
- const currentProject=typeof where==='string'&&page===where&&!docsOpen&&!agendaOpen
- if(currentProject)button.title='Click again to return to Inbox'
- button.onclick=async()=>{if(!docsOpen||await saveDocument())navigate(currentProject?0:where)}
+ const currentProject=typeof where==='string'&&page===where&&!docsOpen
+ if(currentProject)button.title=agendaOpen?'Click again to show all projects':'Click again to return to Inbox'
+ button.onclick=async()=>{if(!docsOpen||await saveDocument())navigate(currentProject?0:where,agendaOpen)}
  target(button,x=>move(x,where,where===1?x.due||today():x.due))
 }
 function render(){
@@ -398,8 +398,9 @@ let agendaDay
 function renderAgenda(list){
  agendaDay=today()
  let count=0
- const groups=projects().map(p=>[p.title,entries(p.id)])
- groups.push(['Inbox',entries(0)],['One offs',entries(1)])
+ const project=projects().find(p=>p.id===page)
+ const groups=(project?[project]:projects()).map(p=>[p.title,entries(p.id)])
+ if(!project)groups.push(['Inbox',entries(0)],['One offs',entries(1)])
  for(const [title,rows] of groups){
   if(!rows.length)continue
   count+=rows.length
@@ -413,10 +414,16 @@ function renderAgenda(list){
    const time=row.querySelector('time')
    const bar=document.createElement('i')
    bar.className='bar'
-   time.before(bar)
+   const track=document.createElement('div')
+   track.className='timeline'
+   time.before(track)
+   track.append(bar,time)
    row.classList.toggle('finished',task.done)
-   if(!task.due){time.textContent='No due date';continue}
+   if(!task.due){bar.hidden=true;time.textContent='No due date';continue}
    const days=Math.round((Date.parse(task.due)-Date.parse(agendaDay))/86400000)
+   // Ten percent today, half at 30 days, then approach the end gradually.
+   const percent=days<0?5:days<=30?10+40*days/30:100-1500/days
+   bar.style.width=percent+'%'
    const length=Math.abs(days)+' day'+(Math.abs(days)===1?'':'s')
    const remaining=document.createElement('small')
    remaining.textContent=days===0?'Today':length+(days<0?' overdue':' left')
