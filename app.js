@@ -40,6 +40,31 @@ window.addEventListener('hashchange',()=>{if(location.hash)location.reload()})
 
 const projectName=$('projectName')
 const projects=()=>items.filter(x=>x.is_project).sort((a,b)=>a.title.localeCompare(b.title))
+// Allocate in creation order so adding a project cannot reshuffle earlier icons.
+const projectShapes=[
+ '<path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/>',
+ '<path d="M2 11 12 2l10 9h-2v10H4V11z"/><path fill="white" d="M10 21v-8h4v8"/>',
+ '<path d="M4 22V3l8-1 9 3v11l-9-3-8 1"/>',
+ '<path d="M3 6h18v15H3zM8 6V3h8v3"/><path fill="none" d="M3 11h18"/><path fill="white" d="M10 10h4v4h-4z"/>',
+ '<circle cx="12" cy="12" r="10"/><path fill="white" d="m17 6-3 8-7 4 3-8z"/>',
+ '<path d="M8 17C-5 1 29-5 16 17zM9 20h6M11 22h2"/><path fill="none" d="m9 10 3 3 3-3m-3 3v4"/>',
+ '<path d="M2 12 8 3h8l6 9-10 10z"/><path fill="none" d="M2 12h20M8 3l4 9 4-9m-4 9v10"/>',
+ '<path d="M2 4q6-2 10 2 4-4 10-2v16q-6-2-10 2-4-4-10-2z"/><path d="M12 6v15"/>',
+ '<path d="M12 22V11Q1 12 2 3q10 0 10 8 0-9 10-9 0 10-10 9M5 22h14"/>',
+ '<path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4" fill="white"/>',
+ '<path d="M5 3h14v7a7 7 0 0 1-14 0zM5 5H2q0 8 5 8m12-8h3q0 8-5 8M12 17v4M7 22h10"/>',
+ '<path d="M2 18h20l-4 4H6zm9-16v14H2zm3 5 7 9h-7z"/>',
+ '<path d="M3 3h18v14H3zM12 17v4M7 21h10"/><path stroke="white" d="m6 13 4-5 3 3 5-5"/>',
+ '<path d="M12 22 3 13C-3 3 8 0 12 6c4-6 15-3 9 7z"/>',
+ '<path d="M14 2 4 14h7l-1 8 10-13h-7z"/>',
+ '<path d="M2 9h20v12H2zm-1-4h22v4H1zM12 5C4-4 2 6 12 5c8-9 10 1 0 0z"/><path fill="white" d="M10 5h4v16h-4z"/>'
+]
+const projectColors=['#ffcc33','#52bafb','#fc7064','#e6a568','#a68af7','#f7da4d','#5cdbcc','#77bfff','#6ed47b','#c292ee','#ffb542','#59c7ef','#719cf5','#ff829c','#ffed64','#6ac79b']
+function projectIcon(index){
+ const shape=projectShapes[index%projectShapes.length]
+ const color=projectColors[(index+Math.floor(index/projectShapes.length))%projectColors.length]
+ return '<svg aria-hidden="true" viewBox="0 0 24 24" stroke="#202538" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" fill="'+color+'">'+shape+'</svg>'
+}
 const locationOf=x=>x.project_id||x.bucket
 const entries=where=>items.filter(x=>!x.is_project&&!x.is_document&&locationOf(x)===where)
 let sourceEntry=null
@@ -207,10 +232,12 @@ function render(){
  tabs.forEach(navigation)
  const container=$('projects')
  container.replaceChildren()
- for(const project of projects()){
+ const allProjects=projects()
+ const byCreation=[...allProjects].sort((a,b)=>a.created.localeCompare(b.created)||a.id.localeCompare(b.id))
+ for(const project of allProjects){
   const button=document.createElement('button')
   button.setAttribute('role','option')
-  button.innerHTML=icon('folder')
+  button.innerHTML=projectIcon(byCreation.indexOf(project))
   button.append(document.createTextNode(project.title))
   const count=document.createElement('span')
   count.textContent=entries(project.id).length
