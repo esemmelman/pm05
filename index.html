@@ -158,7 +158,10 @@ main.full{filter:none;min-height:0}
 #noDue{height:30px;padding:0 10px;font-size:13px;white-space:nowrap}
 #noDue[aria-pressed=true]{background:navy;color:white;box-shadow:inset 2px 2px #333}
 @media(max-width:480px){#noDue{font-size:12px;padding:0 6px}}
-.taskDate{display:grid;grid-template-columns:2.1em 2ch 2.8em auto;column-gap:.45em;font-variant-numeric:tabular-nums;align-items:baseline}
+.taskDate{display:grid;grid-template-columns:1.8em 2ch 2.8em auto;column-gap:.45em;font-variant-numeric:tabular-nums;align-items:baseline}
+.taskDate span:first-child{white-space:nowrap}
+.editDate{min-width:0}
+.editDate label:last-child{display:flex;align-items:center;gap:6px;margin-top:8px;cursor:pointer}
 .taskDate span:nth-child(2){text-align:right}
 .taskDate span:last-child{white-space:nowrap}
 
@@ -192,7 +195,8 @@ main.full{filter:none;min-height:0}
 <dialog id="entry"><header id="caption"></header><form>
 <label><span id="titleLabel">Entry</span><input id="title" required maxlength="200" autofocus></label>
 <div class="entryFields"><label>List<select id="bucket"><option>Inbox</option></select></label>
-<label>Due date<input type="date" id="due"></label></div>
+<div class="editDate"><label>Due date<input type="date" id="due"></label>
+<label><input type="checkbox" id="editNoDue">No due date</label></div></div>
 <label id="originalNote">Original note<textarea id="notes" rows="2"></textarea></label>
 <div class="actions"><strong id="noteHeading" style="margin-right:auto">Notes</strong><small role="status" id="noteMessage"></small><button type="button" id="saveNote">Add note</button></div>
 <textarea rows="3" id="noteText" aria-label="New note" placeholder="Write a new note"></textarea>
@@ -212,5 +216,5 @@ main.full{filter:none;min-height:0}
 <div class="actions"><button id="copy">Copy private link</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script src="qrcode.js"></script>
 <script src="vendor/quill/quill.js"></script>
-<script src="app.js?v=30"></script>
+<script src="app.js?v=31"></script>
 </html>

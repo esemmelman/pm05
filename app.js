@@ -673,6 +673,15 @@ function openEntry(x,date=today()){
  $('bucket').disabled=!x
  $('bucket').value=x?locationOf(x):page
  $('due').value=x?x.due||'':date
+ $('editNoDue').checked=!$('due').value
+ let lastDate=$('due').value||today()
+ $('due').oninput=()=>{
+  if($('due').value)lastDate=$('due').value
+  $('editNoDue').checked=!$('due').value
+ }
+ $('editNoDue').oninput=()=>{
+  $('due').value=$('editNoDue').checked?'':lastDate
+ }
  $('status').textContent='Changes save automatically'
  $('entry').showModal()
 }
