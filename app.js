@@ -429,6 +429,10 @@ function renderAgenda(list){
    remaining.textContent=days===0?'Today':length+(days<0?' overdue':' left')
    row.classList.toggle('late',days<0&&!task.done)
    time.dateTime=task.due
+   const dueDate=new Date(task.due+'T12:00')
+   const monthName=dueDate.toLocaleDateString('en-US',{month:'short'})
+   const weekday=dueDate.toLocaleDateString('en-US',{weekday:'short'})
+   time.textContent=monthName+'. '+dueDate.getDate()+'  '+weekday+'.'
    time.append(' ',remaining)
   }
  }
