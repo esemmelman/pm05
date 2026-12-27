@@ -57,7 +57,17 @@ function cancelProject(){
  sourceEntry=null
 }
 const hasProject=()=>items.some(x=>x.is_project&&x.id===page)
-let docsOpen=false
+let docsOpen=false,agendaOpen=false
+$('agenda').onclick=async()=>{
+ if(docsOpen&&!await saveDocument())return
+ cancelAudio()
+ cancelProject()
+ docsOpen=false
+ agendaOpen=true
+ selected=null
+ $('list').scrollTop=0
+ render()
+}
 $('tasks').onclick=async()=>{
  if(docsOpen&&!await saveDocument())return
  if(busy)return
@@ -69,6 +79,7 @@ const documents=()=>items.filter(x=>x.is_document&&x.project_id===page)
 $('docs').onclick=()=>{
  if(busy||docsOpen||!hasProject())return
  cancelProject()
+ agendaOpen=false
  docsOpen=true
  selected=null
  render()
@@ -151,7 +162,7 @@ $('docPicker').onchange=async e=>{
 }
 $('projectBox').ondblclick=e=>{if(!e.target.closest('button,input'))beginProject()}
 document.querySelector('article').ondblclick=e=>{
- if(!docsOpen&&page===0&&!e.target.closest('.row,button,#quick'))beginProject()
+ if(!docsOpen&&!agendaOpen&&page===0&&!e.target.closest('.row,button,#quick'))beginProject()
 }
 projectName.onkeydown=async e=>{
  if(e.isComposing)return
@@ -171,6 +182,7 @@ projectName.onkeydown=async e=>{
  navigate(id)
 }
 function navigate(where){
+ agendaOpen=false
  docsOpen=false
  cancelAudio()
  if(page!==where){
@@ -186,7 +198,7 @@ function navigate(where){
 function navigation(button,where){
  button.classList.toggle('active',page===where)
  button.setAttribute(button.classList.contains('view')?'aria-pressed':'aria-selected',page===where)
- const currentProject=typeof where==='string'&&page===where&&!docsOpen
+ const currentProject=typeof where==='string'&&page===where&&!docsOpen&&!agendaOpen
  if(currentProject)button.title='Click again to return to Inbox'
  button.onclick=async()=>{if(!docsOpen||await saveDocument())navigate(currentProject?0:where)}
  target(button,x=>move(x,where,where===1?x.due||today():x.due))
@@ -212,7 +224,8 @@ function render(){
  if(!canAdd&&recognition)cancelAudio()
  $('tasks').disabled=!canAdd&&!docsOpen
  $('tasks').title=canAdd||docsOpen?'':'Select a project before adding a task'
- $('quick').hidden=!canAdd||docsOpen
+ $('agenda').setAttribute('aria-pressed',agendaOpen)
+ $('quick').hidden=!canAdd||docsOpen||agendaOpen
  $('docs').disabled=busy||!canAdd
  $('docs').title=canAdd?'':'Select a project to open Docs'
  $('docs').setAttribute('aria-pressed',docsOpen)
@@ -223,14 +236,16 @@ function render(){
  $('count').textContent=rows.length+' '+(rows.length===1?'entry':'entries')+'  •  '+rows.filter(x=>x.done).length+' completed'
  const list=$('list')
  list.replaceChildren()
- list.classList.toggle('calendar',isCalendar)
+ list.classList.toggle('agenda',agendaOpen)
+ list.classList.toggle('calendar',isCalendar&&!agendaOpen)
  list.ondragover=list.ondrop=null
  list.hidden=docsOpen
  $('rich').hidden=!docsOpen
  if(docsOpen)return renderDocs()
+ if(agendaOpen)return renderAgenda(list)
  if(isCalendar)return calendar(list,rows)
  target(list,x=>move(x,page,x.due))
- if(!rows.length)list.innerHTML='<div class="empty">'+icon(page?'calendar':'inbox')+'<strong>'+(page?'This project is empty':'Your inbox is empty')+'</strong>'+(canAdd?'Tap above to speak. Tap again to cancel.':'Select a project to add a task.')+'</div>'
+ if(!rows.length)list.innerHTML='<div class="empty">'+icon(page?'calendar':'inbox')+'<strong>'+(page?'This project is empty':'Your inbox is empty')+'</strong>'+(canAdd?'Tap above to speak. Tap again to stop.':'Select a project to add a task.')+'</div>'
  for(const x of rows)appendEntry(list,x)
 }
 const taskTitle=text=>text.replace(/\p{L}/u,letter=>letter.toUpperCase())
@@ -335,7 +350,7 @@ async function request(method='GET',data,id){
    if(method==='PATCH')result[0].task_notes=items.find(x=>x.id===id)?.task_notes||[]
    items=items.filter(x=>x.id!==id)
    if(method!=='DELETE')items.unshift(result[0])
-   if($('entry').open&&!result[0].is_document)showDestination(result[0])
+   if($('entry').open&&!agendaOpen&&!result[0].is_document)showDestination(result[0])
   }
   selected=method==='GET'||method==='DELETE'||result[0]?.is_project?null:result[0]
   $('mode').textContent='Saved in Supabase'
@@ -352,6 +367,41 @@ function showDestination(x){
  page=locationOf(x)
  if(page===1&&x.due)month=new Date(x.due+'T12:00')
 }
+let agendaDay
+function renderAgenda(list){
+ agendaDay=today()
+ let count=0
+ const groups=projects().map(p=>[p.title,entries(p.id)])
+ groups.push(['Inbox',entries(0)],['One offs',entries(1)])
+ for(const [title,rows] of groups){
+  if(!rows.length)continue
+  count+=rows.length
+  const heading=document.createElement('h3')
+  heading.textContent=title
+  list.append(heading)
+  rows.sort((a,b)=>(a.due||'z').localeCompare(b.due||'z')||position(a)-position(b))
+  for(const task of rows){
+   appendEntry(list,task)
+   const row=list.lastChild
+   const time=row.querySelector('time')
+   const bar=document.createElement('i')
+   bar.className='bar'
+   time.before(bar)
+   row.classList.toggle('finished',task.done)
+   if(!task.due){time.textContent='No due date';continue}
+   const days=Math.round((Date.parse(task.due)-Date.parse(agendaDay))/86400000)
+   const length=Math.abs(days)+' day'+(Math.abs(days)===1?'':'s')
+   const remaining=document.createElement('small')
+   remaining.textContent=days===0?'Today':length+(days<0?' overdue':' left')
+   row.classList.toggle('late',days<0&&!task.done)
+   time.dateTime=task.due
+   time.append(' ',remaining)
+  }
+ }
+ $('count').textContent=count+(count===1?' task':' tasks')
+ if(!count)list.innerHTML='<div class="empty">No tasks yet.</div>'
+}
+setInterval(()=>{if(agendaOpen&&agendaDay!==today())render()},60000)
 function calendar(list,rows){
  const year=month.getFullYear(),m=month.getMonth()
  const start=new Date(year,m,1).getDay()
@@ -740,7 +790,7 @@ $('quick').onsubmit=async e=>{
  }
 }
 
-let silenceTimer=null,audioDraft=""
+let silenceTimer=null
 function cancelAudio(){
  clearTimeout(silenceTimer)
  silenceTimer=null
@@ -748,7 +798,6 @@ function cancelAudio(){
  recognition=null
  if(active){
   active.abort()
-  capture.value=audioDraft
   capture.classList.remove('listening')
   preview()
  }
@@ -760,7 +809,7 @@ capture.onpointerdown=e=>{
 capture.onclick=()=>{
  if(recognition){
   cancelAudio()
-  capture.blur()
+  capture.focus()
   return
  }
  startAudio()
@@ -778,8 +827,7 @@ function startAudio(){
   capture.focus()
   return
  }
- audioDraft=capture.value
- const prefix=audioDraft.trim()
+ const prefix=capture.value.trim()
  const speech=new Speech()
  speech.lang='en-US'
  speech.continuous=true
@@ -787,7 +835,7 @@ function startAudio(){
  recognition=speech
  capture.classList.add('listening')
  capture.readOnly=true
- hint.textContent='Listening… Try “Call Sam tomorrow”. Tap again to cancel.'
+ hint.textContent='Listening… Try “Call Sam tomorrow”. Tap again to stop.'
 
  let ended=false
  function release(){
@@ -801,7 +849,7 @@ function startAudio(){
   clearTimeout(silenceTimer)
   silenceTimer=null
   if(recognition!==speech||!capture.value.trim())return
-  hint.textContent='Adds after 3 seconds of silence. Tap to cancel.'
+  hint.textContent='Adds after 3 seconds of silence. Tap to stop.'
   silenceTimer=setTimeout(()=>{
    if(recognition!==speech)return
    release()
