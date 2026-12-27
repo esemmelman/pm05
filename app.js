@@ -450,9 +450,8 @@ function renderAgenda(list){
    // Ten percent today, half at 30 days, then approach the end gradually.
    const percent=days<0?5:days<=30?10+40*days/30:100-1500/days
    bar.style.width=percent+'%'
-   const length=Math.abs(days)+' day'+(Math.abs(days)===1?'':'s')
    const remaining=document.createElement('small')
-   remaining.textContent=days===0?'Today':length+(days<0?' overdue':' left')
+   remaining.textContent=daysLabel(days)
    row.classList.toggle('late',days<0&&!task.done)
    time.dateTime=task.due
    const dueDate=new Date(task.due+'T12:00')
