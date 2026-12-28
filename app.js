@@ -67,26 +67,17 @@ function projectIcon(index){
 }
 const locationOf=x=>x.project_id||0
 const entries=where=>items.filter(x=>!x.is_project&&!x.is_document&&locationOf(x)===where)
-let sourceEntry=null
-function beginProject(x){
- if(busy)return
- sourceEntry=x||null
- projectName.hidden=false
- projectName.value=x?.title||''
+const drafts=new Map()
+function beginProject(){
  $('projectBox').scrollTop=0
  projectName.focus()
- projectName.select()
 }
-function cancelProject(){
- projectName.hidden=true
- sourceEntry=null
-}
+function cancelProject(){projectName.value=''}
 const hasProject=()=>items.some(x=>x.is_project&&x.id===page)
 let docsOpen=false,agendaOpen=false
 $('agenda').onclick=async()=>{
  if(docsOpen&&!await saveDocument())return
  cancelAudio()
- cancelProject()
  docsOpen=false
  agendaOpen=true
  selected=null
@@ -103,7 +94,6 @@ let activeDoc,docDirty=false,docTimer,docWrite
 const documents=()=>items.filter(x=>x.is_document&&x.project_id===page)
 $('docs').onclick=()=>{
  if(busy||docsOpen||!hasProject())return
- cancelProject()
  agendaOpen=false
  docsOpen=true
  selected=null
@@ -190,26 +180,89 @@ $('projectBox').onclick=async e=>{
  if(docsOpen&&!await saveDocument())return
  navigate(0,agendaOpen)
 }
-$('projectBox').ondblclick=e=>{if(!e.target.closest('button,input'))beginProject()}
-document.querySelector('article').ondblclick=e=>{
- if(!docsOpen&&!agendaOpen&&page===0&&!e.target.closest('.row,button,#quick'))beginProject()
+async function prepareAction(){
+ if(docsOpen&&!await saveDocument())return false
+ return !busy
 }
-projectName.onkeydown=async e=>{
- if(e.isComposing)return
- if(e.key==='Escape')return cancelProject()
+async function addProject(){
  const title=projectName.value.trim()
- if(e.key!=='Enter'||!title||busy||projectName.readOnly)return
- e.preventDefault()
- if(docsOpen&&!await saveDocument())return
- const source=sourceEntry
+ if(!title){beginProject();return}
+ if(projectName.readOnly||!await prepareAction())return
  const id=crypto.randomUUID()
  projectName.readOnly=true
  const ok=await request('POST',{workspace,id,title,bucket:0,is_project:true})
  projectName.readOnly=false
- if(!ok)return
- cancelProject()
- if(source)await request('PATCH',{project_id:id},source.id)
- navigate(id)
+ if(ok){cancelProject();navigate(id)}
+}
+projectName.onkeydown=e=>{
+ if(e.isComposing)return
+ if(e.key==='Escape')cancelProject()
+ if(e.key==='Enter'){e.preventDefault();addProject()}
+}
+async function addTask(project){
+ const title=drafts.get(project.id)?.trim()
+ if(!await prepareAction())return
+ navigate(project.id)
+ if(!title){taskField(project.id)?.focus();return}
+ drafts.delete(project.id)
+ const ok=await request('POST',{workspace,id:crypto.randomUUID(),project_id:project.id,bucket:0,title:taskTitle(title),due:today()})
+ if(!ok){drafts.set(project.id,title);render()}
+ taskField(project.id)?.focus({preventScroll:true})
+}
+function taskField(id){
+ return [...document.querySelectorAll('.taskDraft')].find(el=>el.dataset.project===id)
+}
+const menu=$('itemMenu')
+function closeMenu(){menu.hidden=true}
+function showMenu(e,choices){
+ e.preventDefault()
+ e.stopPropagation()
+ hideDayNote()
+ menu.replaceChildren()
+ for(const [label,action] of choices){
+  const button=document.createElement('button')
+  button.setAttribute('role','menuitem')
+  button.textContent=label
+  button.onclick=()=>{closeMenu();action()}
+  menu.append(button)
+ }
+ menu.hidden=false
+ menu.style.left=Math.max(4,Math.min(e.clientX,innerWidth-menu.offsetWidth-5))+'px'
+ menu.style.top=Math.max(4,Math.min(e.clientY,innerHeight-menu.offsetHeight-5))+'px'
+ menu.firstChild.focus({preventScroll:true})
+}
+document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))closeMenu()})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()})
+window.addEventListener('resize',closeMenu)
+document.addEventListener('scroll',closeMenu,true)
+projectName.oncontextmenu=e=>showMenu(e,[['Add project',addProject]])
+$('projectBox').oncontextmenu=e=>showMenu(e,[['Add project',beginProject]])
+async function editProject(project){
+ if(!await prepareAction())return
+ const title=prompt('Project name',project.title)?.trim()
+ if(title&&title!==project.title)await request('PATCH',{title},project.id)
+}
+async function deleteProject(project){
+ if(!await prepareAction())return
+ const docs=items.filter(x=>x.project_id===project.id&&x.is_document).length
+ if(!confirm('Permanently delete “'+project.title+'” including '+entries(project.id).length+' tasks, their notes and '+docs+' documents?'))return
+ if(await request('DELETE',undefined,project.id)){
+  drafts.delete(project.id)
+  if(page===project.id)navigate(0)
+ }
+}
+function taskMenu(e,task){
+ const project=projects().find(p=>p.id===task.project_id)
+ const actions=[]
+ if(project)actions.push(['Add task',()=>addTask(project)])
+ actions.push(['Edit task',async()=>{
+  if(!await prepareAction())return
+  if(docsOpen||page!==locationOf(task))navigate(locationOf(task))
+  openEntry(task)
+ }],['Delete task',async()=>{
+  if(await prepareAction()&&confirm('Delete “'+taskTitle(task.title)+'” and all its notes? This cannot be undone.'))await request('DELETE',undefined,task.id)
+ }])
+ showMenu(e,actions)
 }
 function navigate(where,keepAgenda=false){
  agendaOpen=keepAgenda
@@ -233,19 +286,12 @@ function navigation(button,where){
  button.onclick=async()=>{if(!docsOpen||await saveDocument())navigate(currentProject?0:where,agendaOpen)}
  target(button,x=>move(x,where,where===1?x.due||today():x.due))
 }
-const collapsed=new Set()
-$('createProject').onclick=()=>beginProject()
 function projectBranch(project,iconIndex){
  const group=document.createElement('div')
  group.className='branch'
  const tasks=entries(project.id).sort(taskOrder)
  const head=document.createElement('div')
  head.className='projectHead'
- const toggle=document.createElement('button')
- toggle.className='fold'
- toggle.setAttribute('aria-label','Toggle tasks for '+project.title)
- toggle.innerHTML='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6l4 4 4-4"/></svg>'
- toggle.disabled=!tasks.length
  const button=document.createElement('button')
  button.className='project'
  button.innerHTML=projectIcon(iconIndex)
@@ -255,29 +301,42 @@ function projectBranch(project,iconIndex){
  count.textContent=tasks.length
  button.append(label,count)
  navigation(button,project.id)
- head.append(toggle,button)
+ button.oncontextmenu=e=>showMenu(e,[
+  ['Add project',addProject],['Add task',()=>addTask(project)],
+  ['Edit project',()=>editProject(project)],['Delete project',()=>deleteProject(project)]
+ ])
+ head.append(button)
  const children=document.createElement('ul')
  children.setAttribute('aria-label',project.title+' tasks')
- function expand(visible){
-  children.hidden=!visible||!tasks.length
-  toggle.setAttribute('aria-expanded',!children.hidden)
+ const blank=document.createElement('li')
+ const field=document.createElement('input')
+ field.className='taskDraft'
+ field.dataset.project=project.id
+ field.placeholder='New task'
+ field.maxLength=200
+ field.setAttribute('aria-label','New task for '+project.title)
+ field.value=drafts.get(project.id)||''
+ field.oninput=()=>drafts.set(project.id,field.value)
+ field.onkeydown=e=>{
+  if(e.isComposing)return
+  if(e.key==='Enter'){e.preventDefault();addTask(project)}
+  if(e.key==='Escape'){field.value='';drafts.delete(project.id)}
  }
- expand(!collapsed.has(project.id))
- toggle.onclick=()=>{
-  if(children.hidden)collapsed.delete(project.id)
-  else collapsed.add(project.id)
-  expand(!collapsed.has(project.id))
- }
+ field.oncontextmenu=e=>showMenu(e,[['Add task',()=>addTask(project)]])
+ blank.append(field)
+ children.append(blank)
  for(const task of tasks){
   const li=document.createElement('li')
   const link=document.createElement('button')
   link.className='childTask'+(task.done?' complete':'')
   link.textContent=taskTitle(task.title)
+  link.oncontextmenu=e=>taskMenu(e,task)
   link.onclick=async()=>{
-   if(docsOpen&&!await saveDocument())return
-   if(busy)return
+   if(!await prepareAction())return
    navigate(project.id)
-   openEntry(items.find(t=>t.id===task.id)||task)
+   selected=task
+   render()
+   $('list').querySelector('.selected')?.scrollIntoView({block:'nearest'})
   }
   li.append(link)
   children.append(li)
@@ -288,13 +347,18 @@ function projectBranch(project,iconIndex){
 function render(){
  agendaDay=today()
  tabs.forEach(navigation)
+ const focused=document.activeElement
  const container=$('projects')
  container.replaceChildren()
  const allProjects=projects()
  const byCreation=[...allProjects].sort((a,b)=>a.created.localeCompare(b.created)||a.id.localeCompare(b.id))
  for(const project of allProjects)container.append(projectBranch(project,byCreation.indexOf(project)))
- if(!container.children.length)container.innerHTML='<small>Create a project to get started.</small>'
- $('heading').textContent=agendaOpen?'Calendar':docsOpen?'Documents':hasProject()?'Tasks':'Inbox'
+ if(focused.classList.contains('taskDraft')){
+  const field=taskField(focused.dataset.project)
+  field?.focus({preventScroll:true})
+  field?.setSelectionRange(focused.selectionStart,focused.selectionEnd)
+ }
+ $('heading').textContent=agendaOpen?'Calendar':docsOpen?'Documents':hasProject()?'':'Inbox'
  $('tasks').setAttribute('aria-pressed',!agendaOpen&&!docsOpen)
  const isCalendar=page===1
  const canAdd=hasProject()
@@ -355,11 +419,11 @@ function appendEntry(list,x){
   check.disabled=busy
   check.onclick=e=>e.stopPropagation()
   check.onchange=()=>request('PATCH',{done:check.checked},x.id)
+  row.oncontextmenu=e=>taskMenu(e,x)
   row.onclick=()=>{
    selected=x
    list.querySelector('.selected')?.classList.remove('selected')
    row.classList.add('selected')
-   openEntry(x)
   }
   row.onkeydown=e=>{if(e.key==='Enter')openEntry(x)}
   row.draggable=true
@@ -441,7 +505,8 @@ async function request(method='GET',data,id){
   else{
    if(!result.length)throw Error('Entry changed. Refresh the page.')
    if(method==='PATCH')result[0].task_notes=items.find(x=>x.id===id)?.task_notes||[]
-   items=items.filter(x=>x.id!==id)
+   const removed=new Set(method==='DELETE'?result.map(x=>x.id):[id])
+   items=items.filter(x=>!removed.has(x.id))
    if(method!=='DELETE')items.unshift(result[0])
    if($('entry').open&&!agendaOpen&&!result[0].is_document)showDestination(result[0])
   }
@@ -824,7 +889,8 @@ window.onbeforeunload=e=>{if(noteSaving||noteText.value.trim()||docDirty||dirty|
 async function transfer(method,data,id){
   let result=[],offset=0
   do{
-   const url=endpoint+(id?'?id=eq.'+id:method==='GET'?'?select=*,task_notes:pm05_task_notes(id,body,created)&task_notes.order=created.desc,id&order=created.desc,id&limit=500&offset='+offset:'')
+   const deletingProject=method==='DELETE'&&items.some(x=>x.id===id&&x.is_project)
+   const url=endpoint+(deletingProject?'?or=(id.eq.'+encodeURIComponent(id)+',project_id.eq.'+encodeURIComponent(id)+')':id?'?id=eq.'+id:method==='GET'?'?select=*,task_notes:pm05_task_notes(id,body,created)&task_notes.order=created.desc,id&order=created.desc,id&limit=500&offset='+offset:'')
    const r=await fetch(url,{cache:"no-store",method,headers,body:JSON.stringify(data),signal:AbortSignal.timeout(15000)})
    if(!r.ok)throw Error(r.status)
    const batch=await r.json()

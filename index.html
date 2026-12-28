@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tasks</title>
-<link rel="stylesheet" href="vendor/quill/quill.snow.css"><link rel="stylesheet" href="workspace.css?v=1">
+<link rel="stylesheet" href="vendor/quill/quill.snow.css"><link rel="stylesheet" href="workspace.css?v=2">
 <main class="full">
 <nav hidden style="display:none">
 <button class="view" data-icon="inbox">Inbox</button>
@@ -10,9 +10,9 @@
 <button class="push" id="account" hidden style="display:none">Sign in</button>
 </nav>
 <section>
-<aside><div class="sideHead"><h2>Projects</h2><button id="createProject">New project</button></div>
+<aside><div class="sideHead"><h2>Projects</h2></div>
 <div class="sunken" id="projectBox">
-<input hidden id="projectName" aria-label="Project name" placeholder="Project name" maxlength="200" enterkeyhint="done">
+<input id="projectName" aria-label="Project name" placeholder="New project" maxlength="200" enterkeyhint="done">
 <div role="navigation" aria-label="Projects" id="projects"></div>
 </div></aside>
 <article><div class="pageHead"><h1 id="heading">Inbox</h1><span id="today"></span></div><div class="switcher"><button id="tasks" disabled>Tasks</button><button id="docs" disabled>Docs</button><button id="agenda">Calendar</button></div><div class="sunken"><form id="quick" hidden>
@@ -28,6 +28,7 @@
 </section>
 <footer><span id="count"></span><span id="mode">Saved in this browser</span></footer>
 </main>
+<div id="itemMenu" role="menu" hidden></div>
 <div id="dayNote" role="tooltip" hidden></div>
 <dialog id="entry"><header id="caption"></header><form>
 <label><span id="titleLabel">Entry</span><input id="title" required maxlength="200" autofocus></label>
@@ -53,5 +54,5 @@
 <div class="actions"><button id="copy">Copy private link</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script src="qrcode.js"></script>
 <script src="vendor/quill/quill.js"></script>
-<script src="app.js?v=37"></script>
+<script src="app.js?v=38"></script>
 </html>
