@@ -51,6 +51,7 @@ function cancelProject(){projectName.value=''}
 const hasProject=()=>items.some(x=>x.is_project&&x.id===page)
 let docsOpen=false,agendaOpen=false
 $('agenda').onclick=async()=>{
+ if(agendaOpen)return navigate(page)
  if(docsOpen&&!await saveDocument())return
  cancelAudio()
  docsOpen=false
@@ -59,16 +60,12 @@ $('agenda').onclick=async()=>{
  $('list').scrollTop=0
  render()
 }
-$('tasks').onclick=async()=>{
- if(docsOpen&&!await saveDocument())return
- if(busy)return
- navigate(page)
-}
 
 let activeDoc,docDirty=false,docTimer,docWrite
 const documents=()=>items.filter(x=>x.is_document&&x.project_id===page)
-$('docs').onclick=()=>{
- if(busy||docsOpen||!hasProject())return
+$('docs').onclick=async()=>{
+ if(docsOpen){if(await saveDocument())navigate(page);return}
+ if(busy||!hasProject())return
  agendaOpen=false
  docsOpen=true
  selected=null
@@ -219,8 +216,7 @@ async function editProject(project){
 }
 async function deleteProject(project){
  if(!await prepareAction())return
- const docs=items.filter(x=>x.project_id===project.id&&x.is_document).length
- if(!confirm('Permanently delete “'+project.title+'” including '+entries(project.id).length+' tasks, their notes and '+docs+' documents?'))return
+ if(!confirm('Permanently delete “'+project.title+'” including all its tasks, notes and documents?'))return
  if(await request('DELETE',undefined,project.id)){
   drafts.delete(project.id)
   if(page===project.id)navigate(0)
@@ -257,7 +253,7 @@ function navigation(button,where){
  button.classList.toggle('active',page===where)
  button.setAttribute('aria-pressed',page===where)
  const currentProject=typeof where==='string'&&page===where&&!docsOpen
- if(currentProject)button.title=agendaOpen?'Click again to show all projects':'Click again to return to Inbox'
+ if(currentProject)button.title=agendaOpen?'Click again to show all projects':'Click again to deselect'
  button.onclick=async()=>{if(!docsOpen||await saveDocument())navigate(currentProject?0:where,agendaOpen)}
  target(button,x=>move(x,where,where===1?x.due||today():x.due))
 }
@@ -271,9 +267,7 @@ function projectBranch(project){
  button.className='project'
  const label=document.createElement('span')
  label.textContent=project.title
- const count=document.createElement('small')
- count.textContent=tasks.length
- button.append(label,count)
+ button.append(label)
  navigation(button,project.id)
  button.oncontextmenu=e=>showMenu(e,[
   ['Add project',addProject],['Add task',()=>addTask(project)],
@@ -331,13 +325,10 @@ function render(){
   field?.focus({preventScroll:true})
   field?.setSelectionRange(focused.selectionStart,focused.selectionEnd)
  }
- $('heading').textContent=agendaOpen?'Calendar':docsOpen?'Documents':hasProject()?'':'Inbox'
- $('tasks').setAttribute('aria-pressed',!agendaOpen&&!docsOpen)
+ $('heading').textContent=agendaOpen?'Calendar':docsOpen?'Documents':''
  const isCalendar=page===1
  const canAdd=hasProject()
  if(!canAdd&&recognition)cancelAudio()
- $('tasks').disabled=!canAdd&&!docsOpen
- $('tasks').title=canAdd||docsOpen?'':'Select a project before adding a task'
  hideDayNote()
  $('agenda').setAttribute('aria-pressed',agendaOpen)
  $('quick').hidden=!canAdd||docsOpen||agendaOpen
@@ -348,7 +339,7 @@ function render(){
  $('add').disabled=busy||!canAdd
  const rows=entries(page)
  rows.sort(taskOrder)
- $('count').textContent=rows.length+' '+(rows.length===1?'entry':'entries')+'  •  '+rows.filter(x=>x.done).length+' completed'
+ $('count').textContent=''
  const list=$('list')
  list.replaceChildren()
  list.classList.toggle('agenda',agendaOpen)
@@ -360,7 +351,7 @@ function render(){
  if(agendaOpen)return renderAgenda(list)
  if(isCalendar)return calendar(list,rows)
  target(list,x=>move(x,page,x.due))
- if(!rows.length)list.innerHTML='<div class="empty"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M6 28 13 10h22l7 18v11H6zM6 28h11l3 5h8l3-5h11M18 20l4 4 8-8"/></svg>'+'<strong>'+(page?'This project is empty':'Your inbox is empty')+'</strong>'+(canAdd?'Tap above to speak. Tap again to stop.':'Select a project to add a task.')+'</div>'
+ if(!rows.length)list.innerHTML='<div class="empty">'+(canAdd?'Tap above to speak. Tap again to stop.':'Select a project to get started.')+'</div>'
  for(const x of rows)appendEntry(list,x)
 }
 const taskTitle=text=>text.replace(/\p{L}/u,letter=>letter.toUpperCase())
@@ -513,7 +504,7 @@ function renderAgenda(list){
  const rows=single?entries(page):items.filter(x=>!x.is_document&&!x.is_project)
  const byName=(a,b)=>a.localeCompare(b,'en',{sensitivity:'base',numeric:true})
  rows.sort((a,b)=>(a.due||'z').localeCompare(b.due||'z')||
-  (single?taskOrder(a,b):byName(a.title,b.title)||byName(names.get(a.project_id)||'Inbox',names.get(b.project_id)||'Inbox')))
+  (single?taskOrder(a,b):byName(a.title,b.title)||byName(names.get(a.project_id)||'Unassigned',names.get(b.project_id)||'Unassigned')))
  if(single){
   const heading=document.createElement('h3')
   heading.textContent=names.get(page)
@@ -525,7 +516,7 @@ function renderAgenda(list){
    if(!single){
     const label=document.createElement('small')
     label.className='projectLabel'
-    label.textContent=' ('+(names.get(task.project_id)||'Inbox')+')'
+    label.textContent=' ('+(names.get(task.project_id)||'Unassigned')+')'
     row.querySelector('span').append(label)
    }
    const time=row.querySelector('time')
@@ -552,7 +543,6 @@ function renderAgenda(list){
    time.append(' ',remaining)
  }
  const count=rows.length
- $('count').textContent=count+(count===1?' task':' tasks')
  if(!count)list.insertAdjacentHTML('beforeend','<div class="noTasks">No tasks yet.</div>')
 }
 setInterval(()=>{if(agendaDay!==today())render()},60000)
@@ -589,7 +579,7 @@ function calendar(list,rows){
   for(const x of rows.filter(x=>x.due===key))appendEntry(cell,x)
   grid.append(cell)
  }
- for(const [label,bucket,group] of [['Undated',1,rows.filter(x=>!x.due)],['Inbox',0,entries(0).sort(taskOrder)]]){
+ for(const [label,bucket,group] of [['Undated',1,rows.filter(x=>!x.due)],['Unassigned',0,entries(0).sort(taskOrder)]]){
   if(!group.length&&bucket)continue
   const tray=document.createElement('div')
   tray.style.cssText='max-height:104px;overflow:auto;flex:none;padding:6px;background:#eee;font-size:13px'
@@ -765,7 +755,7 @@ function openEntry(x,date=today()){
  noteText.value=''
  $('noteMessage').textContent=''
  renderNotes()
- $('bucket').replaceChildren(new Option('Inbox','0'))
+ $('bucket').replaceChildren(new Option('Unassigned','0'))
  for(const p of projects())$('bucket').add(new Option(p.title,p.id))
  $('bucket').disabled=!x
  $('bucket').value=x?locationOf(x):page
