@@ -5,7 +5,7 @@ body,h1,h2,h3,p,ul{margin:0}
 main,aside,article,article>.sunken,#rich{display:flex;flex-direction:column;min-height:0;min-width:0}
 main{height:100dvh}
 section{display:flex;min-height:0;flex:1}
-aside{background:var(--soft);width:clamp(255px,24vw,345px);border-right:1px solid var(--line)}
+aside{background:var(--soft);width:max-content;flex:none;border-right:1px solid var(--line)}
 article{flex:1;padding:0 clamp(18px,3vw,55px)}
 button,input,textarea,select,.dateBox{font:inherit;color:inherit;background:white;border:1px solid #ced8e0;border-radius:8px;padding:7px 11px;min-width:0}
 button,.dateBox,select,input[type=checkbox]{cursor:pointer}
@@ -128,6 +128,11 @@ dialog input,dialog select,dialog textarea{display:block;margin-top:5px;font-siz
  #docBar{flex-wrap:wrap}#docTitle{flex:1 0 100%;order:3}
  #list:not(.agenda) .row{display:grid;grid-template-columns:auto 1fr;gap:2px 8px}
  #list:not(.agenda) time{grid-column:2}
+}
+@media(min-width:701px){
+ aside{max-width:clamp(220px,calc(94vw - 500px),60vw)}
+ #projectBox{scrollbar-gutter:stable}
+ .projectHead,.taskDraft,#projectName{contain:inline-size}
 }
 @media(max-width:700px){
  section{flex-direction:column}
