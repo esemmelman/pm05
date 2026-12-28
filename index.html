@@ -1,179 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tasks</title>
-<link rel="stylesheet" href="vendor/quill/quill.snow.css"><style>
-*{box-sizing:border-box}body{margin:0;background:#008481;color:#171717;font:15px Tahoma,Arial,sans-serif;display:grid;place-items:center;min-height:100dvh}
-main,button,dialog,.cap{background:#d4d0c8;border:0;box-shadow:inset 1px 1px #fff,inset -1px -1px #111,inset 2px 2px #eee,inset -2px -2px #808080}
-main{width:min(1080px,94vw);height:min(700px,89dvh);min-height:420px;padding:5px;display:flex;flex-direction:column;filter:drop-shadow(5px 6px #00484780)}
-header,nav,footer,section,.row,button,.actions{display:flex;align-items:center;gap:7px}
-header{background:linear-gradient(90deg,#000080,#1084d0);color:white;font-weight:bold;padding:5px 6px;min-height:34px}
-button,.cap{font:inherit;color:black;padding:8px 15px;justify-content:center;cursor:pointer;border-radius:0}
-button:active,.sunken,input,textarea,select{box-shadow:inset 1px 1px #777,inset -1px -1px white,inset 2px 2px #222,inset -2px -2px #eee}
-button:disabled{color:#777;text-shadow:1px 1px white;cursor:default}button:disabled svg{filter:grayscale(1);opacity:.45}
-button:focus-visible{outline:1px dotted black;outline-offset:-5px}
-.cap{margin-left:auto;padding:1px 6px;font-weight:bold}
-nav{padding:10px 7px;border-bottom:2px groove white;flex-wrap:wrap}
-.push{margin-left:auto}section{flex:1;min-height:0;align-items:stretch;gap:5px;padding:15px 10px 12px}
-aside,article{display:flex;flex-direction:column;min-width:0}aside{width:clamp(160px,18%,260px)}article{flex:1}
-h2{margin:0 0 9px;font-size:17px}
-.sunken{background:white;padding:3px;overflow:auto;flex:1}
-aside button,.row{box-shadow:none;width:100%;justify-content:start;background:white;padding:5px 7px;gap:6px}
-.active,.selected{background:#000080;color:white}
-aside span{margin-left:auto;font-size:13px}
-svg{width:20px;height:20px;flex:none}
-#list{height:calc(100% - 32px);overflow:auto}
-.empty{display:grid;place-content:center;justify-items:center;height:100%;gap:9px;color:#555;font-size:14px;text-align:center}
-.empty svg{width:86px;height:86px;margin-bottom:6px}.empty strong{font-size:19px;color:#242424}
-.row{cursor:pointer;border-bottom:1px solid #eee}.row span{flex:1;overflow-wrap:anywhere}.row time{width:108px;font-size:14px}.done{text-decoration:line-through;opacity:.7}
-footer{gap:4px;margin:0 3px 3px;font-size:13px}footer span{padding:4px 8px;border:2px inset #eee}footer span:first-child{flex:1}
-dialog{padding:5px;width:min(410px,94vw)}dialog::backdrop{background:#00333355}
-form{padding:15px;display:grid;gap:14px}input,textarea,select{font:inherit;padding:7px;border:none;width:100%;margin-top:5px}input[type=checkbox]{width:17px;height:17px;margin:0;box-shadow:none;accent-color:navy}.actions{justify-content:end}
-main.full{width:100%;height:100dvh}
-@media(max-width:680px){main{width:100%;height:100dvh}section{flex-direction:column;padding:8px;gap:5px}aside{width:100%}aside .sunken{display:flex;flex:auto}article{min-height:0}nav{gap:4px;padding:6px 0}button{padding:8px;font-size:13px}footer span:last-child{display:none}.row time{width:94px}}
-#list.calendar{height:100%;display:flex;flex-direction:column}
-.month{display:flex;gap:5px;align-items:center;padding:5px;background:#d4d0c8}
-.month strong{flex:1;text-align:center}
-.month button{padding:5px 10px}
-.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:25px repeat(var(--weeks),minmax(72px,1fr));flex:1;background:#bbb;gap:1px}
-.grid>b{text-align:center;background:#eee;padding:4px;font-size:13px}
-.day{background:white;overflow:auto;padding:3px;font-size:13px}
-.day.out{background:#f1f1f1;color:#777}
-.day.current{background:#fff6cb;box-shadow:inset 0 0 0 2px #004597}
-.day>button{background:transparent;box-shadow:none;padding:3px 5px;color:inherit;font-weight:bold}
-.day>button:hover{background:navy;color:white}
-.row{cursor:grab}
-.calendar .row{font-size:12px;gap:4px;padding:4px;background:#dceafe;color:#102650;border-left:3px solid #2464ae;margin-bottom:2px}
-.calendar .row.selected{background:navy;color:white}
-.calendar time{display:none}
-.calendar input[type=checkbox]{width:13px;height:13px;flex:none}
-.over{outline:3px dashed #008481!important;outline-offset:-3px}
-#status{margin-right:auto}#del[hidden]{display:none}
-@media(max-width:680px){.grid,.month{min-width:540px}.calendar .row{font-size:11px}}
-
-article>.sunken{display:flex;flex-direction:column;overflow:hidden}
-#list,#list.calendar{height:auto;flex:1;min-height:0}
-#quick{display:block;flex:none;min-width:0;padding:4px;background:#d4d0c8}
-#quick[hidden],#quick button[hidden],#hint:empty{display:none}
-#quick div{display:flex;gap:4px;align-items:center}
-@media(min-width:681px){
- article>.sunken{container-type:inline-size;--date-start:clamp(260px,40cqi,420px)}
- #quick div{display:grid;grid-template-columns:calc(var(--date-start) - 8px) 125px max-content}
- #list:not(.agenda):not(.calendar) .row{display:grid;grid-template-columns:17px calc(var(--date-start) - 36px) minmax(0,1fr)}
- #list:not(.agenda):not(.calendar) .row time{width:auto;text-align:left;padding-left:8px}
-}
-#quick input{margin:0;font-size:16px;min-width:0;height:30px;padding:3px 10px}
-#hint{display:block;padding:5px;color:#000080}
-#pair{padding-bottom:14px;text-align:center}
-#pair p{margin:12px;text-align:left;line-height:1.4}
-#pair button{margin:auto}
-#qr svg{display:block;margin:auto;width:205px;height:205px;max-height:40vh}
-@media(max-width:480px){nav button{padding:8px 6px}nav button svg{display:none}}
-
-#projectBox{display:block;padding-bottom:24px}
-.noTasks{padding:8px 10px;color:#555}
-#projectName{margin:0;font-size:16px}
-#projects button{overflow-wrap:anywhere;text-align:left}
-#projects small{display:block;padding:10px;color:#555;line-height:1.45}
-.view.active{box-shadow:inset 2px 2px #111,inset -2px -2px #fff}
-@media(max-width:680px){#projectBox{min-height:48px;max-height:110px}aside{min-height:0}#projects button{padding:5px 7px}}
-
-#tasks{align-self:flex-start;padding:8px 24px;margin-bottom:8px}
-.dateBox{position:relative;display:grid;place-items:center;flex:0 0 125px;height:30px;font-size:14px;background:#d4d0c8;border:2px outset #eee}
-#quickDate{position:absolute;inset:0;opacity:0;cursor:pointer;height:100%!important;padding:0!important}
-#quickDate::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
-.dateBox:focus-within{outline:1px dotted navy;outline-offset:-4px}
-@media(max-width:680px){.dateBox{flex-basis:103px}}
-#capture{touch-action:manipulation}
-#capture.listening{outline:2px solid #ae2525;background:#fff2ed}
-main.full{filter:none;min-height:0}
-
-.switcher{display:flex;gap:6px;margin-bottom:8px}
-#tasks,#docs,#agenda{margin:0;padding:8px 24px}
-@media(max-width:680px){.dateBox{flex-basis:85px;font-size:12px}#capture::placeholder{font-size:12px}}
-#docs[hidden]{display:none}
-.switcher button[aria-pressed=true]{background:navy;color:white}
-#rich:not([hidden]){display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
-#docBar{display:flex;align-items:center;gap:6px;background:#d4d0c8;padding:5px}
-#docBar input,#docBar select{margin:0;min-width:0;font-size:16px}
-#docPicker{flex:1}
-#docTitle{flex:2;font-weight:bold}
-#newDoc{white-space:nowrap}
-#list[hidden]{display:none}
-@media(max-width:680px){#docBar{flex-wrap:wrap}#docBar button{padding:8px}#docTitle{flex:1 0 100%;order:3}#rich .ql-toolbar{padding:4px}#rich .ql-formats{margin-right:3px}}
-#rich .ql-toolbar{background:#eee;border:1px solid #888}
-#rich button{box-shadow:none}
-#rich button.ql-active{background:#d3e4ff}
-#rich .ql-toolbar svg{width:18px;height:18px}
-#editor{background:white;flex:1;min-height:0;height:0;font-size:16px;border:1px inset #aaa}
-#editor .ql-editor{line-height:1.55}
-#entry form{grid-template-columns:minmax(0,1fr)}
-
-
-.calendar .row{flex-wrap:wrap}
-#entry{width:min(560px,95vw);max-height:94dvh}
-#entry form{gap:10px}
-.entryFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-#history{flex:none}
-#noteHeading{overflow-wrap:anywhere}
-#history{background:white;max-height:25dvh;overflow:auto}
-#history:empty{display:none}
-#history div{padding:10px 12px;border-bottom:1px solid #ccc}
-#history time{font-size:12px;color:#555}
-#history p{margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere}
-#noteText{font-size:16px}
-#noteMessage{margin-right:auto}
-@media(max-width:480px){
- #list:not(.calendar) .row{display:grid;grid-template-columns:auto 1fr}
- #list:not(.calendar) .row time{grid-column:2;grid-row:2;width:auto;font-size:12px}
-}
-
-#editor .ql-editor a{color:#004ca0;text-decoration:underline;cursor:pointer}
-#editor .ql-tooltip{display:none}
-#linkDialog input{font-size:16px}
-#unlink[hidden]{display:none}
-#unlink{margin-right:auto}
-
-#list.agenda h3{font-size:15px;margin:0;padding:7px 10px;color:white;background:#000080;overflow-wrap:anywhere}
-#list.agenda .row{display:flex;gap:10px;padding:5px 10px;align-items:center}
-#list.agenda .row span{flex:0 0 9em;min-width:0}
-#list.agenda .timeline{flex:1;min-width:0;display:flex;align-items:center;margin-right:210px}
-#list.agenda .timeline time{flex:none;margin-left:8px;text-align:left}
-#list.agenda .bar{flex:none;height:6px;background:#2464ae}
-#list.agenda .row time{width:auto;white-space:nowrap;text-align:right;font-size:14px}
-#list.agenda .late{color:#a01c12}
-#list.agenda .late .bar{background:#a01c12}
-#list.agenda .finished .bar{background:#898989}
-#list.agenda .selected time,#list.agenda .selected span{color:white}
-#list.agenda .selected .bar{background:white}
-@media(max-width:600px){
- .switcher #tasks,.switcher #docs,.switcher #agenda{padding:8px 14px}
- #list.agenda .row{gap:4px 6px;padding:5px 7px;flex-wrap:wrap}
- #list.agenda .row span{flex:1 0 80%}
- #list.agenda .timeline{flex:1 0 51%;margin:0 110px 0 23px}
- #list.agenda .row time{font-size:12px}
- #list.agenda time small{display:block;font-size:12px}
-}
-@media(min-width:481px) and (max-width:680px){#list:not(.agenda):not(.calendar) .row time{width:235px}}
-
-#noDue{height:30px;padding:0 10px;font-size:13px;white-space:nowrap}
-#noDue[aria-pressed=true]{background:navy;color:white;box-shadow:inset 2px 2px #333}
-@media(max-width:480px){#noDue{font-size:12px;padding:0 6px}}
-.taskDate{display:grid;grid-template-columns:1.8em 2ch 2.8em auto;column-gap:.45em;font-variant-numeric:tabular-nums;align-items:baseline}
-.taskDate span:first-child{white-space:nowrap}
-.editDate{min-width:0}
-.editDate label:last-child{display:flex;align-items:center;gap:6px;margin-top:8px;cursor:pointer}
-.taskDate span:nth-child(2){text-align:right}
-.taskDate span:last-child{white-space:nowrap}
-
-
-#list time[datetime]{cursor:help}
-#list time[datetime]:hover,#list time[datetime]:focus-visible{text-decoration:underline}
-#dayNote{position:fixed;z-index:20;width:min(330px,calc(100vw - 16px));max-height:45dvh;overflow:auto;background:#fffbd4;color:#171717;border:1px solid #696346;box-shadow:3px 4px 7px #0003;padding:10px 12px;font:14px/1.45 Tahoma,Arial,sans-serif}
-#dayNote strong{display:block;margin-bottom:5px}
-#dayNote div{display:grid;grid-template-columns:78px 1fr;gap:6px;padding:4px 0;border-top:1px solid #dfdab3;overflow-wrap:anywhere}
-#dayNote b{font-size:13px;font-variant-numeric:tabular-nums}
-@media(max-width:480px){.switcher{gap:3px;flex-wrap:wrap}.switcher #tasks,.switcher #docs,.switcher #agenda{padding:8px}}
-</style>
+<link rel="stylesheet" href="vendor/quill/quill.snow.css"><link rel="stylesheet" href="workspace.css?v=1">
 <main class="full">
 <nav hidden style="display:none">
 <button class="view" data-icon="inbox">Inbox</button>
@@ -182,12 +10,12 @@ main.full{filter:none;min-height:0}
 <button class="push" id="account" hidden style="display:none">Sign in</button>
 </nav>
 <section>
-<aside>
+<aside><div class="sideHead"><h2>Projects</h2><button id="createProject">New project</button></div>
 <div class="sunken" id="projectBox">
 <input hidden id="projectName" aria-label="Project name" placeholder="Project name" maxlength="200" enterkeyhint="done">
-<div role="listbox" aria-label="Projects" id="projects"></div>
+<div role="navigation" aria-label="Projects" id="projects"></div>
 </div></aside>
-<article><div class="switcher"><button id="tasks" disabled>Tasks</button><button id="docs" disabled>Docs</button><button id="agenda">Calendar</button></div><div class="sunken"><form id="quick" hidden>
+<article><div class="pageHead"><h1 id="heading">Inbox</h1><span id="today"></span></div><div class="switcher"><button id="tasks" disabled>Tasks</button><button id="docs" disabled>Docs</button><button id="agenda">Calendar</button></div><div class="sunken"><form id="quick" hidden>
 <div><input id="capture" aria-label="Tap to speak, tap again to stop" placeholder="Tap to speak" maxlength="200" autocomplete="off" enterkeyhint="send">
 <label class="dateBox"><span id="dateText">Due date</span><input type="date" aria-label="Due date" id="quickDate"></label>
 <button id="noDue" type="button" aria-pressed="false">No due date</button>
@@ -198,7 +26,7 @@ main.full{filter:none;min-height:0}
 <div id="docBar"><select id="docPicker" aria-label="Choose document"></select><input id="docTitle" placeholder="Untitled document" aria-label="Document title" maxlength="200"><button id="newDoc">New document</button><button id="deleteDoc" disabled>Delete</button></div>
 <div id="editor"></div></div></div></article>
 </section>
-<footer><span id="count"></span><span id="mode">Saved in this browser</span><span id="today"></span></footer>
+<footer><span id="count"></span><span id="mode">Saved in this browser</span></footer>
 </main>
 <div id="dayNote" role="tooltip" hidden></div>
 <dialog id="entry"><header id="caption"></header><form>
@@ -225,5 +53,5 @@ main.full{filter:none;min-height:0}
 <div class="actions"><button id="copy">Copy private link</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script src="qrcode.js"></script>
 <script src="vendor/quill/quill.js"></script>
-<script src="app.js?v=36"></script>
+<script src="app.js?v=37"></script>
 </html>

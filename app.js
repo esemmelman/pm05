@@ -227,11 +227,63 @@ function navigate(where,keepAgenda=false){
 }
 function navigation(button,where){
  button.classList.toggle('active',page===where)
- button.setAttribute(button.classList.contains('view')?'aria-pressed':'aria-selected',page===where)
+ button.setAttribute('aria-pressed',page===where)
  const currentProject=typeof where==='string'&&page===where&&!docsOpen
  if(currentProject)button.title=agendaOpen?'Click again to show all projects':'Click again to return to Inbox'
  button.onclick=async()=>{if(!docsOpen||await saveDocument())navigate(currentProject?0:where,agendaOpen)}
  target(button,x=>move(x,where,where===1?x.due||today():x.due))
+}
+const collapsed=new Set()
+$('createProject').onclick=()=>beginProject()
+function projectBranch(project,iconIndex){
+ const group=document.createElement('div')
+ group.className='branch'
+ const tasks=entries(project.id).sort(taskOrder)
+ const head=document.createElement('div')
+ head.className='projectHead'
+ const toggle=document.createElement('button')
+ toggle.className='fold'
+ toggle.setAttribute('aria-label','Toggle tasks for '+project.title)
+ toggle.innerHTML='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6l4 4 4-4"/></svg>'
+ toggle.disabled=!tasks.length
+ const button=document.createElement('button')
+ button.className='project'
+ button.innerHTML=projectIcon(iconIndex)
+ const label=document.createElement('span')
+ label.textContent=project.title
+ const count=document.createElement('small')
+ count.textContent=tasks.length
+ button.append(label,count)
+ navigation(button,project.id)
+ head.append(toggle,button)
+ const children=document.createElement('ul')
+ children.setAttribute('aria-label',project.title+' tasks')
+ function expand(visible){
+  children.hidden=!visible||!tasks.length
+  toggle.setAttribute('aria-expanded',!children.hidden)
+ }
+ expand(!collapsed.has(project.id))
+ toggle.onclick=()=>{
+  if(children.hidden)collapsed.delete(project.id)
+  else collapsed.add(project.id)
+  expand(!collapsed.has(project.id))
+ }
+ for(const task of tasks){
+  const li=document.createElement('li')
+  const link=document.createElement('button')
+  link.className='childTask'+(task.done?' complete':'')
+  link.textContent=taskTitle(task.title)
+  link.onclick=async()=>{
+   if(docsOpen&&!await saveDocument())return
+   if(busy)return
+   navigate(project.id)
+   openEntry(items.find(t=>t.id===task.id)||task)
+  }
+  li.append(link)
+  children.append(li)
+ }
+ group.append(head,children)
+ return group
 }
 function render(){
  agendaDay=today()
@@ -240,18 +292,10 @@ function render(){
  container.replaceChildren()
  const allProjects=projects()
  const byCreation=[...allProjects].sort((a,b)=>a.created.localeCompare(b.created)||a.id.localeCompare(b.id))
- for(const project of allProjects){
-  const button=document.createElement('button')
-  button.setAttribute('role','option')
-  button.innerHTML=projectIcon(byCreation.indexOf(project))
-  button.append(document.createTextNode(project.title))
-  const count=document.createElement('span')
-  count.textContent=entries(project.id).length
-  button.append(count)
-  navigation(button,project.id)
-  container.append(button)
- }
- if(!container.children.length)container.innerHTML='<small>Double-click in Inbox to add a project.</small>'
+ for(const project of allProjects)container.append(projectBranch(project,byCreation.indexOf(project)))
+ if(!container.children.length)container.innerHTML='<small>Create a project to get started.</small>'
+ $('heading').textContent=agendaOpen?'Calendar':docsOpen?'Documents':hasProject()?'Tasks':'Inbox'
+ $('tasks').setAttribute('aria-pressed',!agendaOpen&&!docsOpen)
  const isCalendar=page===1
  const canAdd=hasProject()
  if(!canAdd&&recognition)cancelAudio()
@@ -279,7 +323,7 @@ function render(){
  if(agendaOpen)return renderAgenda(list)
  if(isCalendar)return calendar(list,rows)
  target(list,x=>move(x,page,x.due))
- if(!rows.length)list.innerHTML='<div class="empty">'+icon(page?'calendar':'inbox')+'<strong>'+(page?'This project is empty':'Your inbox is empty')+'</strong>'+(canAdd?'Tap above to speak. Tap again to stop.':'Select a project to add a task.')+'</div>'
+ if(!rows.length)list.innerHTML='<div class="empty"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M6 28 13 10h22l7 18v11H6zM6 28h11l3 5h8l3-5h11M18 20l4 4 8-8"/></svg>'+'<strong>'+(page?'This project is empty':'Your inbox is empty')+'</strong>'+(canAdd?'Tap above to speak. Tap again to stop.':'Select a project to add a task.')+'</div>'
  for(const x of rows)appendEntry(list,x)
 }
 const taskTitle=text=>text.replace(/\p{L}/u,letter=>letter.toUpperCase())
