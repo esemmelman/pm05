@@ -280,7 +280,6 @@ function projectBranch(project){
  const field=document.createElement('input')
  field.className='taskDraft'
  field.dataset.project=project.id
- field.placeholder='New task'
  field.maxLength=200
  field.setAttribute('aria-label','New task for '+project.title)
  field.value=drafts.get(project.id)||''
@@ -292,7 +291,6 @@ function projectBranch(project){
  }
  field.oncontextmenu=e=>showMenu(e,[['Add task',()=>addTask(project)]])
  blank.append(field)
- children.append(blank)
  for(const task of tasks){
   const li=document.createElement('li')
   const link=document.createElement('button')
@@ -309,6 +307,7 @@ function projectBranch(project){
   li.append(link)
   children.append(li)
  }
+ children.append(blank)
  group.append(head,children)
  return group
 }
