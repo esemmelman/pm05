@@ -378,6 +378,7 @@ function render(){
  rows.sort(taskOrder)
  $('count').textContent=''
  const list=$('list')
+ if(list.contains($('quick')))list.before($('quick'))
  list.replaceChildren()
  list.classList.toggle('agenda',agendaOpen)
  list.classList.toggle('calendar',isCalendar&&!agendaOpen)
@@ -385,7 +386,11 @@ function render(){
  list.hidden=docsOpen
  $('rich').hidden=!docsOpen
  if(docsOpen)return renderDocs()
- if(agendaOpen)return renderAgenda(list)
+ if(agendaOpen){
+  renderAgenda(list)
+  if(canAdd)list.insertBefore($('quick'),list.querySelector('.chartKey'))
+  return
+ }
  if(isCalendar)return calendar(list,rows)
  target(list,x=>move(x,page,x.due))
  if(!rows.length)list.innerHTML='<div class="empty">'+(canAdd?'Tap above to speak. Tap again to stop.':'Select a project to get started.')+'</div>'
@@ -1188,7 +1193,8 @@ $('quick').onsubmit=async e=>{
   resetDate()
   capture.value=''
   hint.textContent=''
-  $('list').scrollTop=0
+  if(agendaOpen)$('quick').scrollIntoView({block:'nearest',inline:'nearest'})
+  else $('list').scrollTop=0
 
  }
 }
