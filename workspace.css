@@ -97,7 +97,8 @@ footer{padding:9px 22px;background:white;border-top:1px solid var(--line);font-s
 .axis div span{white-space:pre;line-height:1.3}
 .axis div{display:grid;grid-template-columns:repeat(var(--days),1fr);text-align:center}
 .axis .today{color:#925900;font-weight:bold}
-.gantt .row>span{border:0;padding:10px 0;position:sticky;left:0;background:white;z-index:1}
+.gantt .row{min-height:29px}
+.gantt .row>span{border:0;padding:3px 0;position:sticky;left:0;background:white;z-index:1}
 .gantt .axis{z-index:2}
 .resizeEnd[data-date]:before{content:attr(data-date);position:absolute;right:0;top:-9px;white-space:nowrap;font:12px system-ui;background:#243849;color:white;padding:1px 5px;border-radius:3px}
 .gantt small{display:block;font-weight:400}
