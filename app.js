@@ -257,9 +257,22 @@ function navigation(button,where){
  button.onclick=async()=>{if(!docsOpen||await saveDocument())navigate(currentProject?0:where,agendaOpen)}
  target(button,x=>move(x,where,where===1?x.due||today():x.due))
 }
-function projectBranch(project){
+function projectColors(list){
+ const colors=new Map()
+ const hues=[]
+ for(const {id} of [...list].sort((a,b)=>String(a.created).localeCompare(String(b.created))||a.id.localeCompare(b.id))){
+  let hue=parseInt(id.slice(0,8),16)/4294967296*360
+  const gap=Math.min(45,160/(hues.length||1))
+  for(let i=0;i<360 && hues.some(h=>Math.abs((hue-h+540)%360-180)<gap);i++)hue=(hue+137)%360
+  hues.push(hue)
+  colors.set(id,'hsl('+hue+' 85% 75%)')
+ }
+ return colors
+}
+function projectBranch(project,color){
  const group=document.createElement('div')
  group.className='branch'
+ group.style.setProperty('--project-color',color)
  const tasks=entries(project.id).sort(taskOrder)
  const head=document.createElement('div')
  head.className='projectHead'
@@ -319,7 +332,8 @@ function render(){
  const container=$('projects')
  container.replaceChildren()
  const allProjects=projects()
- for(const project of allProjects)container.append(projectBranch(project))
+ const colors=projectColors(allProjects)
+ for(const project of allProjects)container.append(projectBranch(project,colors.get(project.id)))
  if(focused.classList.contains('taskDraft')){
   const field=taskField(focused.dataset.project)
   field?.focus({preventScroll:true})
