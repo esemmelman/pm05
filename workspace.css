@@ -28,11 +28,11 @@ h1{font-size:27px;letter-spacing:-.8px}h2{font-size:19px;letter-spacing:-.4px}
 #projectBox{padding:0 12px 36px}
 #projectName{margin:3px 0 5px}
 .branch{margin:6px 0 9px}
-#projectBox button,#projectBox input{background:transparent;border:2px solid #aabdc9;border-radius:3px;padding:2px 8px;width:100%}
-#projects button:hover,#projects input:hover,#projectName:hover{border-color:#699e9a}
+#projectBox button,#projectBox input{background:transparent;border:0;border-radius:0;padding:4px 10px;width:100%}
+#projectBox button:hover{color:var(--accent)}
 #projects .project,#projectName{font-size:12px}
-#projects .project{border-color:#859fac;font-weight:650}
-#projects .project.active{border-color:var(--accent);color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
+#projects .project{font-weight:650}
+#projects .project.active{color:var(--accent)}
 #projects .taskDraft,.childTask,.project small{font-size:11.5px}
 #itemMenu{position:fixed;z-index:50;padding:5px;background:white;box-shadow:0 6px 28px #162e4630;border:1px solid var(--line);border-radius:9px;min-width:160px}
 #itemMenu button{display:block;width:100%;border:0;text-align:left;font-weight:500;padding:9px 12px}
