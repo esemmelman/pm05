@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Projects</title>
-<link rel="stylesheet" href="vendor/quill/quill.snow.css"><link rel="stylesheet" href="workspace.css?v=15">
+<link rel="stylesheet" href="vendor/quill/quill.snow.css"><link rel="stylesheet" href="workspace.css?v=16">
 <main class="full">
 <nav hidden style="display:none">
 <button class="view" data-icon="inbox">Unassigned</button>
@@ -15,7 +15,7 @@
 <input id="projectName" placeholder=" " aria-label="Project name" maxlength="200" enterkeyhint="done">
 <div role="navigation" aria-label="Projects" id="projects"></div>
 </div></aside>
-<article><div class="switcher"><button id="docs" disabled>Docs</button><button id="agenda">Gantt</button><span id="today"></span></div><div class="pageHead"><h1 id="heading"></h1></div><div class="sunken"><form id="quick" hidden>
+<article><div class="switcher"><button id="docs" disabled>Docs</button><button id="agenda">Gantt</button><span id="today"></span></div><div class="sunken"><form id="quick" hidden>
 <div><input id="capture" aria-label="Tap to speak, tap again to stop" placeholder="Tap to speak" maxlength="200" autocomplete="off" enterkeyhint="send">
 <label class="dateBox"><span id="dateText">Due date</span><input type="date" aria-label="Due date" id="quickDate"></label>
 <button id="noDue" type="button" aria-pressed="false">No due date</button>
@@ -55,5 +55,5 @@
 <div class="actions"><button id="copy">Copy private link</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script src="qrcode.js"></script>
 <script src="vendor/quill/quill.js"></script>
-<script src="app.js?v=46"></script>
+<script src="app.js?v=47"></script>
 </html>

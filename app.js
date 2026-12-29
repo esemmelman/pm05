@@ -359,7 +359,6 @@ function render(){
   field?.focus({preventScroll:true})
   field?.setSelectionRange(focused.selectionStart,focused.selectionEnd)
  }
- $('heading').textContent=agendaOpen?'Gantt':docsOpen?'Documents':''
  const isCalendar=page===1
  const canAdd=hasProject()
  if(!canAdd&&recognition)cancelAudio()
