@@ -51,10 +51,10 @@ function beginProject(){
 function cancelProject(){projectName.value=''}
 const hasProject=()=>items.some(x=>x.is_project&&x.id===page)
 const viewKey='pm05-view-'+workspace
-let docsOpen=false,agendaOpen=false,activeDoc,docDirty=false,docTimer,docWrite
+let docsOpen=false,agendaOpen=true,activeDoc,docDirty=false,docTimer,docWrite
 const documents=()=>items.filter(x=>x.is_document&&x.project_id===page)
 function rememberView(){
- localStorage.setItem(viewKey,JSON.stringify({page,docsOpen,agendaOpen}))
+ localStorage.setItem(viewKey,JSON.stringify({page}))
 }
 async function setView(view){
  if(docsOpen&&!await saveDocument())return
@@ -512,9 +512,6 @@ async function request(method='GET',data,id){
    const saved=JSON.parse(localStorage.getItem(viewKey)||'{}')
    page=saved.page||0
    if(!hasProject())page=0
-   agendaOpen=!!saved.agendaOpen
-   docsOpen=!!saved.docsOpen&&hasProject()
-   if(docsOpen)closeDocument()
   }
   else{
    if(!result.length)throw Error('Entry changed. Refresh the page.')
