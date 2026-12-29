@@ -5,7 +5,7 @@ body,h1,h2,h3,p,ul{margin:0}
 main,aside,article,article>.sunken,#rich{display:flex;flex-direction:column;min-height:0;min-width:0}
 main{height:100dvh}
 section{display:flex;min-height:0;flex:1}
-aside{background:var(--soft);width:max-content;flex:none;border-right:1px solid var(--line)}
+aside{background:#000;color:#fff;--accent:#5eead4;--muted:#bdcbd6;color-scheme:dark;width:max-content;flex:none;border-right:1px solid var(--line)}
 article{flex:1;padding:0 clamp(18px,3vw,55px)}
 button,input,textarea,select,.dateBox{font:inherit;color:inherit;background:white;border:1px solid #ced8e0;border-radius:8px;padding:7px 11px;min-width:0}
 button,.dateBox,select,input[type=checkbox]{cursor:pointer}
@@ -28,11 +28,12 @@ h1{font-size:27px;letter-spacing:-.8px}h2{font-size:19px;letter-spacing:-.4px}
 #projectBox{padding:0 12px 36px}
 #projectName{margin:3px 0 5px}
 .branch{margin:6px 0 9px}
-#projects button,.taskDraft,#projectName{background:transparent;border:2px solid #aabdc9;border-radius:3px;padding:2px 8px;width:100%}
+#projectBox button,#projectBox input{background:transparent;border:2px solid #aabdc9;border-radius:3px;padding:2px 8px;width:100%}
 #projects button:hover,#projects input:hover,#projectName:hover{border-color:#699e9a}
+#projects .project,#projectName{font-size:12px}
 #projects .project{border-color:#859fac;font-weight:650}
 #projects .project.active{border-color:var(--accent);color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
-#projects .taskDraft,#projectName{font-size:14px}
+#projects .taskDraft,.childTask,.project small{font-size:11.5px}
 #itemMenu{position:fixed;z-index:50;padding:5px;background:white;box-shadow:0 6px 28px #162e4630;border:1px solid var(--line);border-radius:9px;min-width:160px}
 #itemMenu button{display:block;width:100%;border:0;text-align:left;font-weight:500;padding:9px 12px}
 #itemMenu button:last-child:not(:only-child){color:#ae302b}
@@ -45,9 +46,9 @@ h1{font-size:27px;letter-spacing:-.8px}h2{font-size:19px;letter-spacing:-.4px}
 .switcher button{background:transparent;border:none}
 .project{flex:1;text-align:left;line-height:1.35;overflow-wrap:anywhere}
 .project span{min-width:0}
-.project small{margin-left:auto;font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
+.project small{margin-left:auto;font-weight:500;font-variant-numeric:tabular-nums}
 .branch ul{margin:4px 0 0 16px;padding:0;list-style:none;display:grid;gap:4px}
-.childTask{width:100%;text-align:left;line-height:1.36;font-size:13.5px;font-weight:700;color:#46596a;overflow-wrap:anywhere}
+.childTask{width:100%;text-align:left;line-height:1.36;font-weight:700;color:#dce6ee;overflow-wrap:anywhere}
 .done,.complete{text-decoration:line-through;opacity:.64}
 .switcher{border-bottom:1px solid var(--line);gap:20px;margin-bottom:16px}
 .switcher button{padding:6px 3px 12px;border-radius:0;border-bottom:3px solid transparent;color:var(--muted)}
