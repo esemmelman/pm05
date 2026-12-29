@@ -169,7 +169,7 @@ dialog input,dialog select,dialog textarea{display:block;margin-top:5px;font-siz
 
 #newDoc{align-self:flex-start;margin-bottom:12px}
 #docLinks{display:flex;flex-direction:column;align-items:flex-start;gap:8px;overflow:auto;margin-bottom:10px}
-#rich:has(#docPanel:not([hidden])) #docLinks{max-height:20%;flex-shrink:0}
+#rich:has(#docPanel:not([hidden])) #docLinks{max-height:20%;flex-shrink:0;margin:10px 0 0}
 #docPanel{display:flex;flex-direction:column;flex:1;min-height:0}
 @media(max-width:700px){#docPanel{min-height:fit-content}}
 #docLinks a{color:var(--accent);overflow-wrap:anywhere;text-underline-offset:3px}
