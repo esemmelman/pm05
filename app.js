@@ -552,13 +552,6 @@ function renderAgenda(list){
  const single=names.has(page)
  const rows=single?entries(page):items.filter(x=>!x.is_document&&!x.is_project)
  rows.sort((a,b)=>(a.due||'z').localeCompare(b.due||'z')||taskOrder(a,b))
- const heading=document.createElement('h3')
- heading.textContent=names.get(page)||'All projects'
- list.append(heading)
- if(!rows.length){
-  list.insertAdjacentHTML('beforeend','<div class="noTasks">No tasks yet.</div>')
-  return
- }
  const day=date=>Date.parse(date)/86400000
  const label=n=>new Date(n*86400000).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'})
  const now=day(today())
@@ -577,15 +570,25 @@ function renderAgenda(list){
  chart.className='gantt'
  chart.style.setProperty('--days',span)
  chart.style.setProperty('--now',pos(now+0.5))
- chart.innerHTML='<div class="axis"><strong>Task</strong><div></div><strong>Due</strong></div>'
+ chart.innerHTML='<div class="axis"><h3></h3><div></div><strong>Due</strong></div>'
+ chart.querySelector('h3').textContent=names.get(page)||'All projects'
  const axis=chart.querySelector('.axis div')
+ const monthName=new Intl.DateTimeFormat('en-US',{month:'short',timeZone:'UTC'})
+ const weekday=new Intl.DateTimeFormat('en-US',{weekday:'long',timeZone:'UTC'})
  for(let i=0;i<span;i++){
   const tick=document.createElement('span')
-  tick.textContent=label(first+i)
+  const date=new Date((first+i)*86400000)
+  const name=weekday.format(date)
+  tick.textContent=[monthName.format(date),date.getUTCDate(),name[0]].join('\n')
+  tick.title=name+', '+label(first+i)+', '+date.getUTCFullYear()
   if(first+i===now)tick.className='today'
   axis.append(tick)
  }
  list.append(chart)
+ if(!rows.length){
+  list.insertAdjacentHTML('beforeend','<div class="noTasks">No tasks yet.</div>')
+  return
+ }
  rows.forEach((task,i)=>{
   appendEntry(chart,task)
   const row=chart.lastChild

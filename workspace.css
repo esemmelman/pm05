@@ -85,7 +85,6 @@ time[datetime]:hover{text-decoration:underline}
 .empty strong{font-size:18px;color:var(--ink)}
 .over{outline:2px dashed var(--accent);outline-offset:-2px}
 footer{padding:9px 22px;background:white;border-top:1px solid var(--line);font-size:12px}
-.agenda h3{font-size:16px;margin-bottom:10px}
 #quick:has(#addGanttTask:not([hidden]))>div{grid-template-columns:minmax(0,1fr) auto auto auto}
 @media(max-width:700px){
  #quick:has(#addGanttTask:not([hidden]))>div{grid-template-columns:1fr auto auto}
@@ -94,13 +93,12 @@ footer{padding:9px 22px;background:white;border-top:1px solid var(--line);font-s
 .gantt{min-width:calc(310px + var(--days)*56px);--columns:18px 150px 1fr 100px}
 .gantt .row,.gantt .axis{display:grid;grid-template-columns:var(--columns);gap:10px;padding:0 6px;align-items:center}
 .gantt .axis{position:sticky;top:0;z-index:1;background:var(--soft);font-size:12px;padding-block:9px}
-.axis strong:first-child{grid-column:1/3}
+.axis h3{grid-column:1/3;font-size:16px;margin:0;overflow-wrap:anywhere;position:sticky;left:0;background:var(--soft);align-self:stretch;display:flex;align-items:center}
+.axis div span{white-space:pre;line-height:1.3}
 .axis div{display:grid;grid-template-columns:repeat(var(--days),1fr);text-align:center}
 .axis .today{color:#925900;font-weight:bold}
 .gantt .row>span{border:0;padding:10px 0;position:sticky;left:0;background:white;z-index:1}
 .gantt .axis{z-index:2}
-.gantt .axis strong{position:sticky;left:0;background:var(--soft)}
-.gantt .axis strong:last-child{position:static}
 .resizeEnd[data-date]:before{content:attr(data-date);position:absolute;right:0;top:-9px;white-space:nowrap;font:12px system-ui;background:#243849;color:white;padding:1px 5px;border-radius:3px}
 .gantt small{display:block;font-weight:400}
 .timeline{position:relative;align-self:stretch;background:linear-gradient(to right,var(--line) 1px,transparent 1px) 0 0/calc(100% / var(--days)) 100%}
