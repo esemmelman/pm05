@@ -43,6 +43,7 @@ const projects=()=>items.filter(x=>x.is_project).sort((a,b)=>a.title.localeCompa
 const locationOf=x=>x.project_id||0
 const entries=where=>items.filter(x=>!x.is_project&&!x.is_document&&locationOf(x)===where)
 const drafts=new Map()
+const collapsedProjects=new Set()
 function beginProject(){
  $('projectBox').scrollTop=0
  projectName.focus()
@@ -183,6 +184,7 @@ projectName.onkeydown=e=>{
 async function addTask(project){
  const title=drafts.get(project.id)?.trim()
  if(!await prepareAction())return
+ collapsedProjects.delete(project.id)
  navigate(project.id)
  if(!title){taskField(project.id)?.focus();return}
  drafts.delete(project.id)
@@ -228,6 +230,7 @@ async function deleteProject(project){
  if(!confirm('Permanently delete “'+project.title+'” including all its tasks, notes and documents?'))return
  if(await request('DELETE',undefined,project.id)){
   drafts.delete(project.id)
+  collapsedProjects.delete(project.id)
   if(page===project.id){docsOpen=false;navigate(0)}
  }
 }
@@ -265,7 +268,11 @@ function navigation(button,where){
  button.setAttribute('aria-pressed',page===where)
  const currentProject=typeof where==='string'&&page===where&&!docsOpen
  if(currentProject)button.title=agendaOpen?'Click again to show all projects':'Click again to deselect'
- button.onclick=async()=>{if(!docsOpen||await saveDocument())navigate(currentProject?0:where)}
+ button.onclick=async()=>{
+  if(docsOpen&&!await saveDocument())return
+  if(!collapsedProjects.delete(where))collapsedProjects.add(where)
+  navigate(currentProject?0:where)
+ }
  target(button,x=>move(x,where,where===1?x.due||today():x.due))
 }
 function projectColors(list){
@@ -299,6 +306,8 @@ function projectBranch(project,color){
  ])
  head.append(button)
  const children=document.createElement('ul')
+ children.hidden=collapsedProjects.has(project.id)
+ button.setAttribute('aria-expanded',!children.hidden)
  children.setAttribute('aria-label',project.title+' tasks')
  const blank=document.createElement('li')
  const field=document.createElement('input')
