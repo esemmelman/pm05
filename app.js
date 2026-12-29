@@ -279,6 +279,7 @@ function projectBranch(project){
  const blank=document.createElement('li')
  const field=document.createElement('input')
  field.className='taskDraft'
+ field.placeholder=' '
  field.dataset.project=project.id
  field.maxLength=200
  field.setAttribute('aria-label','New task for '+project.title)
