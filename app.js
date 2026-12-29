@@ -579,7 +579,7 @@ function renderAgenda(list){
   const tick=document.createElement('span')
   const date=new Date((first+i)*86400000)
   const name=weekday.format(date)
-  tick.textContent=[monthName.format(date),date.getUTCDate(),name[0]].join('\n')
+  tick.textContent=monthName.format(date)+'\n'+date.getUTCDate()+' '+name[0]
   tick.title=name+', '+label(first+i)+', '+date.getUTCFullYear()
   if(first+i===now)tick.className='today'
   axis.append(tick)

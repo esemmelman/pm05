@@ -90,7 +90,7 @@ footer{padding:9px 22px;background:white;border-top:1px solid var(--line);font-s
  #quick:has(#addGanttTask:not([hidden]))>div{grid-template-columns:1fr auto auto}
  #quick:has(#addGanttTask:not([hidden])) #capture{grid-column:1/-1}
 }
-.gantt{min-width:calc(310px + var(--days)*56px);--columns:18px 150px 1fr 100px}
+.gantt{width:calc(310px + var(--days)*38px);--columns:18px 150px 1fr 100px}
 .gantt .row,.gantt .axis{display:grid;grid-template-columns:var(--columns);gap:10px;padding:0 6px;align-items:center}
 .gantt .axis{position:sticky;top:0;z-index:1;background:var(--soft);font-size:12px;padding-block:9px}
 .axis h3{grid-column:1/3;font-size:16px;margin:0;overflow-wrap:anywhere;position:sticky;left:0;background:var(--soft);align-self:stretch;display:flex;align-items:center}
