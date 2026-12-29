@@ -65,12 +65,18 @@ async function setView(view){
  $('list').scrollTop=0
  rememberView()
  render()
- if(docsOpen)showDocument()
+ if(docsOpen)closeDocument()
 }
-$('tasksView').onclick=()=>setView('tasks')
-$('agenda').onclick=()=>!agendaOpen&&setView('gantt')
-$('docs').onclick=()=>!docsOpen&&setView('docs')
+$('agenda').onclick=()=>setView(agendaOpen?'tasks':'gantt')
+$('docs').onclick=()=>setView(docsOpen?'tasks':'docs')
+function closeDocument(){
+ activeDoc=undefined
+ $('docPanel').hidden=true
+ renderDocs()
+}
+$('closeDoc').onclick=async()=>{if(await saveDocument())closeDocument()}
 function showDocument(doc){
+ $('docPanel').hidden=false
  activeDoc=doc
  $('docTitle').placeholder='Untitled document'
  $('docTitle').value=doc?.title||''
@@ -92,7 +98,9 @@ function renderDocs(){
   if(doc.id===activeDoc?.id)link.setAttribute('aria-current','page')
   link.onclick=async e=>{
    e.preventDefault()
-   if(await saveDocument())showDocument(documents().find(x=>x.id===doc.id))
+   if(!await saveDocument())return
+   const current=documents().find(x=>x.id===doc.id)
+   if(current)showDocument(current)
   }
   links.append(link)
  }
@@ -132,13 +140,11 @@ $('deleteDoc').onclick=async()=>{
  const id=activeDoc.id
  if(!await saveDocument()||activeDoc?.id!==id)return
  if(!confirm('Delete “'+activeDoc.title+'”? This cannot be undone.'))return
- const index=documents().findIndex(doc=>doc.id===id)
  $('docBar').inert=true
  editor.enable(false)
  try{
   if(await request('DELETE',undefined,id)){
-   const remaining=documents()
-   showDocument(remaining[index]||remaining.at(-1))
+   closeDocument()
   }
  }finally{
   editor.enable()
@@ -249,7 +255,7 @@ function navigate(where){
  }
  page=where
  rememberView()
- if(docsOpen&&changed)showDocument()
+ if(docsOpen&&changed)closeDocument()
  $('list').scrollTop=0
  selected=null
  render()
@@ -344,7 +350,6 @@ function render(){
   field?.focus({preventScroll:true})
   field?.setSelectionRange(focused.selectionStart,focused.selectionEnd)
  }
- $('tasksView').setAttribute('aria-pressed',!agendaOpen&&!docsOpen)
  $('heading').textContent=agendaOpen?'Gantt':docsOpen?'Documents':''
  const isCalendar=page===1
  const canAdd=hasProject()
@@ -492,7 +497,7 @@ async function request(method='GET',data,id){
    if(!hasProject())page=0
    agendaOpen=!!saved.agendaOpen
    docsOpen=!!saved.docsOpen&&hasProject()
-   if(docsOpen)showDocument()
+   if(docsOpen)closeDocument()
   }
   else{
    if(!result.length)throw Error('Entry changed. Refresh the page.')
@@ -1043,7 +1048,7 @@ async function sync(){
    if(docsOpen&&!hasProject()){docsOpen=false;page=0;rememberView()}
    if(docsOpen&&activeDoc){
     const updated=documents().find(x=>x.id===activeDoc.id)
-    if(!updated)showDocument(documents()[0])
+    if(!updated)closeDocument()
     else if(updated&&(updated.notes!==activeDoc.notes||updated.title!==activeDoc.title))showDocument(updated)
    }
    selected=items.find(x=>x.id===selected?.id)
