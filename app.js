@@ -365,7 +365,11 @@ function render(){
  if(!canAdd&&recognition)cancelAudio()
  hideDayNote()
  $('agenda').setAttribute('aria-pressed',agendaOpen)
- $('quick').hidden=!canAdd||docsOpen||agendaOpen
+ $('quick').hidden=!canAdd||docsOpen
+ $('addGanttTask').hidden=!agendaOpen
+ $('addGanttTask').disabled=busy
+ capture.placeholder=agendaOpen?'New task':'Tap to speak'
+ capture.setAttribute('aria-label',agendaOpen?'New task':'Tap to speak, tap again to stop')
  $('docs').disabled=busy||!canAdd
  $('docs').title=canAdd?'':'Select a project to open Docs'
  $('docs').setAttribute('aria-pressed',docsOpen)
@@ -563,17 +567,18 @@ function renderAgenda(list){
  const dated=ranges.filter(Boolean)
  const first=Math.min(now,...dated.map(r=>r.start))
  const last=Math.max(now,...dated.map(r=>r.end))
- const step=Math.ceil((last-first+1)/6)
- const span=step*6
+ const span=last-first+15
  const pos=n=>(n-first)*100/span+'%'
  const chart=document.createElement('div')
  chart.className='gantt'
+ chart.style.setProperty('--days',span)
  chart.style.setProperty('--now',pos(now+0.5))
  chart.innerHTML='<div class="axis"><strong>Task</strong><div></div><strong>Due</strong></div>'
  const axis=chart.querySelector('.axis div')
- for(let i=0;i<6;i++){
+ for(let i=0;i<span;i++){
   const tick=document.createElement('span')
-  tick.textContent=label(first+i*step)
+  tick.textContent=label(first+i)
+  if(first+i===now)tick.className='today'
   axis.append(tick)
  }
  list.append(chart)
@@ -599,12 +604,62 @@ function renderAgenda(list){
   bar.style.width=(end-start+1)*100/span+'%'
   bar.title=new Date(start*86400000).toISOString().slice(0,10)+' – '+task.due+' · '+daysLabel(end-now)
   track.append(bar)
+  const grip=document.createElement('i')
+  grip.className='resizeEnd'
+  grip.title='Drag to change due date'
+  bar.append(grip)
+  grip.onpointerdown=function startResize(e){
+   if(busy||!e.isPrimary||e.button!==0)return
+   e.preventDefault()
+   row.draggable=false
+   grip.onpointerdown=null
+   grip.setPointerCapture(e.pointerId)
+   const origin=e.clientX+list.scrollLeft
+   const unit=track.getBoundingClientRect().width/span
+   const bounds=list.getBoundingClientRect()
+   let frame,edgeSince=0
+   let next=end
+   function preview(event){
+    cancelAnimationFrame(frame)
+    const scroll=event.clientX>bounds.right-32?6:event.clientX<bounds.left+155?-6:0
+    if(scroll&&event.type==='pointermove'){
+     if(!edgeSince)edgeSince=performance.now()
+     if(performance.now()-edgeSince<300)frame=requestAnimationFrame(()=>preview(event))
+     else{
+      const before=list.scrollLeft
+      list.scrollLeft+=scroll
+      if(list.scrollLeft!==before)frame=requestAnimationFrame(()=>preview(event))
+     }
+    }else edgeSince=0
+    const delta=Math.round((event.clientX+list.scrollLeft-origin)/unit)
+    next=Math.max(start,Math.min(first+span-1,end+delta))
+    grip.dataset.date=label(next)
+    bar.style.width=(next-start+1)*100/span+'%'
+    time.textContent=label(next)+', '+new Date(next*86400000).getUTCFullYear()
+   }
+   grip.onpointermove=preview
+   grip.onlostpointercapture=()=>{
+    cancelAnimationFrame(frame)
+    delete grip.dataset.date
+    grip.onpointerdown=startResize
+    grip.onpointermove=grip.onpointerup=grip.onlostpointercapture=null
+    row.draggable=true
+    bar.style.width=(end-start+1)*100/span+'%'
+    time.textContent=label(end)+', '+task.due.slice(0,4)
+   }
+   grip.onpointerup=event=>{
+    preview(event)
+    grip.onlostpointercapture()
+    if(next!==end)request('PATCH',{due:new Date(next*86400000).toISOString().slice(0,10)},task.id)
+   }
+  }
   row.classList.toggle('finished',task.done)
   row.classList.toggle('late',end<now&&!task.done)
   time.dateTime=task.due
   time.textContent=label(end)+', '+task.due.slice(0,4)
+  if(task===selected)grip.scrollIntoView({block:'nearest',inline:'nearest'})
  })
- list.insertAdjacentHTML('beforeend','<small class="chartKey">Bars run from creation to due date. The vertical line marks today. Red bars are overdue. Gray bars are complete.</small>')
+ list.insertAdjacentHTML('beforeend','<small class="chartKey">Drag the right edge of a bar to change its due date. The vertical line marks today. Red bars are overdue. Gray bars are complete.</small>')
 }
 setInterval(()=>{if(agendaDay!==today())render()},60000)
 function calendar(list,rows){
@@ -1153,9 +1208,11 @@ function cancelAudio(){
  capture.readOnly=false
 }
 capture.onpointerdown=e=>{
+ if(agendaOpen)return
  if(e.pointerType==='touch'&&(window.SpeechRecognition||window.webkitSpeechRecognition))capture.readOnly=true
 }
 capture.onclick=()=>{
+ if(agendaOpen)return
  if(recognition){
   cancelAudio()
   capture.focus()
