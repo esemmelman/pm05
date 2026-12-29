@@ -49,33 +49,32 @@ function beginProject(){
 }
 function cancelProject(){projectName.value=''}
 const hasProject=()=>items.some(x=>x.is_project&&x.id===page)
-let docsOpen=false,agendaOpen=false
-$('agenda').onclick=async()=>{
- if(agendaOpen)return navigate(page)
+const viewKey='pm05-view-'+workspace
+let docsOpen=false,agendaOpen=false,activeDoc,docDirty=false,docTimer,docWrite
+const documents=()=>items.filter(x=>x.is_document&&x.project_id===page)
+function rememberView(){
+ localStorage.setItem(viewKey,JSON.stringify({page,docsOpen,agendaOpen}))
+}
+async function setView(view){
  if(docsOpen&&!await saveDocument())return
+ if(view==='docs'&&!hasProject())return
  cancelAudio()
- docsOpen=false
- agendaOpen=true
+ docsOpen=view==='docs'
+ agendaOpen=view==='gantt'
  selected=null
  $('list').scrollTop=0
+ rememberView()
  render()
+ if(docsOpen)showDocument()
 }
-
-let activeDoc,docDirty=false,docTimer,docWrite
-const documents=()=>items.filter(x=>x.is_document&&x.project_id===page)
-$('docs').onclick=async()=>{
- if(docsOpen){if(await saveDocument())navigate(page);return}
- if(busy||!hasProject())return
- agendaOpen=false
- docsOpen=true
- selected=null
- render()
- showDocument(documents().find(x=>x.id===activeDoc?.id)||documents()[0])
-}
+$('tasksView').onclick=()=>setView('tasks')
+$('agenda').onclick=()=>!agendaOpen&&setView('gantt')
+$('docs').onclick=()=>!docsOpen&&setView('docs')
 function showDocument(doc){
  activeDoc=doc
  $('docTitle').placeholder='Untitled document'
  $('docTitle').value=doc?.title||''
+ loadSheet(doc?.notes||'')
  loadDocument(doc?.notes||'')
  editor.root.scrollTop=0
  renderDocs()
@@ -84,10 +83,19 @@ function renderDocs(){
  const docs=documents()
  $('deleteDoc').disabled=busy||!activeDoc
  $('count').textContent=docs.length+(docs.length===1?' document':' documents')
- const picker=$('docPicker')
- picker.replaceChildren(...docs.map(d=>new Option(d.title,d.id)))
- if(!activeDoc)picker.prepend(new Option('Untitled document',''))
- picker.value=activeDoc?.id||''
+ const links=$('docLinks')
+ links.replaceChildren()
+ for(const doc of docs){
+  const link=document.createElement('a')
+  link.href='#doc-'+doc.id
+  link.textContent=doc.title
+  if(doc.id===activeDoc?.id)link.setAttribute('aria-current','page')
+  link.onclick=async e=>{
+   e.preventDefault()
+   if(await saveDocument())showDocument(documents().find(x=>x.id===doc.id))
+  }
+  links.append(link)
+ }
 }
 function documentChanged(){
  docDirty=true
@@ -105,9 +113,9 @@ async function saveDocument(){
  const title=$('docTitle').value.trim()
  const text=editor.getText().trim()
  docDirty=false
- if(!activeDoc&&!title&&!text)return true
+ if(!activeDoc&&!title&&!text&&!sheet)return true
  linkAddresses()
- const data={title:title||text.split('\n')[0].slice(0,80)||'Untitled document',notes:richPrefix+JSON.stringify(editor.getContents().ops)}
+ const data={title:title||text.split('\n')[0].slice(0,80)||'Untitled document',notes:richPrefix+JSON.stringify(documentOps())}
  const id=activeDoc?.id||crypto.randomUUID()
  docWrite=activeDoc?request('PATCH',data,id):request('POST',{...data,workspace,id,bucket:0,project_id:page,is_document:true})
  const ok=await docWrite
@@ -142,15 +150,10 @@ $('newDoc').onclick=async()=>{
  showDocument()
  $('docTitle').focus()
 }
-$('docPicker').onchange=async e=>{
- const id=e.target.value
- if(await saveDocument())showDocument(documents().find(x=>x.id===id))
- else renderDocs()
-}
 $('projectBox').onclick=async e=>{
  if(e.target.closest('button,input')||page===0)return
  if(docsOpen&&!await saveDocument())return
- navigate(0,agendaOpen)
+ navigate(0)
 }
 async function prepareAction(){
  if(docsOpen&&!await saveDocument())return false
@@ -219,7 +222,7 @@ async function deleteProject(project){
  if(!confirm('Permanently delete “'+project.title+'” including all its tasks, notes and documents?'))return
  if(await request('DELETE',undefined,project.id)){
   drafts.delete(project.id)
-  if(page===project.id)navigate(0)
+  if(page===project.id){docsOpen=false;navigate(0)}
  }
 }
 function taskMenu(e,task){
@@ -235,9 +238,9 @@ function taskMenu(e,task){
  }])
  showMenu(e,actions)
 }
-function navigate(where,keepAgenda=false){
- agendaOpen=keepAgenda
- docsOpen=false
+function navigate(where){
+ const changed=page!==where
+ if(docsOpen&&!items.some(p=>p.is_project&&p.id===where))return
  cancelAudio()
  if(page!==where){
   capture.value=''
@@ -245,6 +248,8 @@ function navigate(where,keepAgenda=false){
   resetDate()
  }
  page=where
+ rememberView()
+ if(docsOpen&&changed)showDocument()
  $('list').scrollTop=0
  selected=null
  render()
@@ -254,7 +259,7 @@ function navigation(button,where){
  button.setAttribute('aria-pressed',page===where)
  const currentProject=typeof where==='string'&&page===where&&!docsOpen
  if(currentProject)button.title=agendaOpen?'Click again to show all projects':'Click again to deselect'
- button.onclick=async()=>{if(!docsOpen||await saveDocument())navigate(currentProject?0:where,agendaOpen)}
+ button.onclick=async()=>{if(!docsOpen||await saveDocument())navigate(currentProject?0:where)}
  target(button,x=>move(x,where,where===1?x.due||today():x.due))
 }
 function projectColors(list){
@@ -339,7 +344,8 @@ function render(){
   field?.focus({preventScroll:true})
   field?.setSelectionRange(focused.selectionStart,focused.selectionEnd)
  }
- $('heading').textContent=agendaOpen?'Calendar':docsOpen?'Documents':''
+ $('tasksView').setAttribute('aria-pressed',!agendaOpen&&!docsOpen)
+ $('heading').textContent=agendaOpen?'Gantt':docsOpen?'Documents':''
  const isCalendar=page===1
  const canAdd=hasProject()
  if(!canAdd&&recognition)cancelAudio()
@@ -479,14 +485,22 @@ async function request(method='GET',data,id){
  render()
  try{
   const result=await transfer(method,data,id)
-  if(method==='GET')items=result
+  if(method==='GET'){
+   items=result
+   const saved=JSON.parse(localStorage.getItem(viewKey)||'{}')
+   page=saved.page||0
+   if(!hasProject())page=0
+   agendaOpen=!!saved.agendaOpen
+   docsOpen=!!saved.docsOpen&&hasProject()
+   if(docsOpen)showDocument()
+  }
   else{
    if(!result.length)throw Error('Entry changed. Refresh the page.')
    if(method==='PATCH')result[0].task_notes=items.find(x=>x.id===id)?.task_notes||[]
    const removed=new Set(method==='DELETE'?result.map(x=>x.id):[id])
    items=items.filter(x=>!removed.has(x.id))
    if(method!=='DELETE')items.unshift(result[0])
-   if($('entry').open&&!agendaOpen&&!result[0].is_document)showDestination(result[0])
+   if($('entry').open&&!docsOpen&&!agendaOpen&&!result[0].is_document)showDestination(result[0])
   }
   selected=method==='GET'||method==='DELETE'||result[0]?.is_project?null:result[0]
   $('mode').textContent='Saved in Supabase'
@@ -512,52 +526,71 @@ function daysLabel(days){
 }
 let agendaDay
 function renderAgenda(list){
- agendaDay=today()
  const names=new Map(projects().map(p=>[p.id,p.title]))
  const single=names.has(page)
  const rows=single?entries(page):items.filter(x=>!x.is_document&&!x.is_project)
- const byName=(a,b)=>a.localeCompare(b,'en',{sensitivity:'base',numeric:true})
- rows.sort((a,b)=>(a.due||'z').localeCompare(b.due||'z')||
-  (single?taskOrder(a,b):byName(a.title,b.title)||byName(names.get(a.project_id)||'Unassigned',names.get(b.project_id)||'Unassigned')))
- if(single){
-  const heading=document.createElement('h3')
-  heading.textContent=names.get(page)
-  list.append(heading)
+ rows.sort((a,b)=>(a.due||'z').localeCompare(b.due||'z')||taskOrder(a,b))
+ const heading=document.createElement('h3')
+ heading.textContent=names.get(page)||'All projects'
+ list.append(heading)
+ if(!rows.length){
+  list.insertAdjacentHTML('beforeend','<div class="noTasks">No tasks yet.</div>')
+  return
  }
- for(const task of rows){
-   appendEntry(list,task)
-   const row=list.lastChild
-   if(!single){
-    const label=document.createElement('small')
-    label.className='projectLabel'
-    label.textContent=' ('+(names.get(task.project_id)||'Unassigned')+')'
-    row.querySelector('span').append(label)
-   }
-   const time=row.querySelector('time')
-   const bar=document.createElement('i')
-   bar.className='bar'
-   const track=document.createElement('div')
-   track.className='timeline'
-   time.before(track)
-   track.append(bar,time)
-   row.classList.toggle('finished',task.done)
-   if(!task.due){bar.hidden=true;time.textContent='No due date';continue}
-   const days=daysUntil(task.due)
-   // Ten percent today, half at 30 days, then approach the end gradually.
-   const percent=days<0?5:days<=30?10+40*days/30:100-1500/days
-   bar.style.width=percent+'%'
-   const remaining=document.createElement('small')
-   remaining.textContent=daysLabel(days)
-   row.classList.toggle('late',days<0&&!task.done)
-   time.dateTime=task.due
-   const dueDate=new Date(task.due+'T12:00')
-   const monthName=dueDate.toLocaleDateString('en-US',{month:'short'})
-   const weekday=dueDate.toLocaleDateString('en-US',{weekday:'short'})
-   time.textContent=monthName+'. '+dueDate.getDate()+'  '+weekday+'.'
-   time.append(' ',remaining)
+ const day=date=>Date.parse(date)/86400000
+ const label=n=>new Date(n*86400000).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'})
+ const now=day(today())
+ const ranges=rows.map(task=>{
+  if(!task.due)return null
+  const end=day(task.due)
+  const start=task.created?day(iso(new Date(task.created))):end
+  return {start:Math.min(start,end),end}
+ })
+ const dated=ranges.filter(Boolean)
+ const first=Math.min(now,...dated.map(r=>r.start))
+ const last=Math.max(now,...dated.map(r=>r.end))
+ const step=Math.ceil((last-first+1)/6)
+ const span=step*6
+ const pos=n=>(n-first)*100/span+'%'
+ const chart=document.createElement('div')
+ chart.className='gantt'
+ chart.style.setProperty('--now',pos(now+0.5))
+ chart.innerHTML='<div class="axis"><strong>Task</strong><div></div><strong>Due</strong></div>'
+ const axis=chart.querySelector('.axis div')
+ for(let i=0;i<6;i++){
+  const tick=document.createElement('span')
+  tick.textContent=label(first+i*step)
+  axis.append(tick)
  }
- const count=rows.length
- if(!count)list.insertAdjacentHTML('beforeend','<div class="noTasks">No tasks yet.</div>')
+ list.append(chart)
+ rows.forEach((task,i)=>{
+  appendEntry(chart,task)
+  const row=chart.lastChild
+  const name=row.querySelector('span')
+  if(!single){
+   const project=document.createElement('small')
+   project.textContent=names.get(task.project_id)||'Unassigned'
+   name.append(project)
+  }
+  const time=row.querySelector('time')
+  const track=document.createElement('div')
+  track.className='timeline'
+  time.before(track)
+  const range=ranges[i]
+  if(!range){time.textContent='No due date';return}
+  const {start,end}=range
+  const bar=document.createElement('i')
+  bar.className='bar'
+  bar.style.left=pos(start)
+  bar.style.width=(end-start+1)*100/span+'%'
+  bar.title=new Date(start*86400000).toISOString().slice(0,10)+' – '+task.due+' · '+daysLabel(end-now)
+  track.append(bar)
+  row.classList.toggle('finished',task.done)
+  row.classList.toggle('late',end<now&&!task.done)
+  time.dateTime=task.due
+  time.textContent=label(end)+', '+task.due.slice(0,4)
+ })
+ list.insertAdjacentHTML('beforeend','<small class="chartKey">Bars run from creation to due date. The vertical line marks today. Red bars are overdue. Gray bars are complete.</small>')
 }
 setInterval(()=>{if(agendaDay!==today())render()},60000)
 function calendar(list,rows){
@@ -643,7 +676,7 @@ async function move(x,where,due,anchor,after){
  const left=group[index-1],right=group[index]
  const sort_position=left&&right?(position(left)+position(right))/2:left?position(left)+1024:right?position(right)-1024:0
  if(await request('PATCH',{...destination(where),due,sort_position},x.id)){
-  showDestination({...destination(where),due})
+  if(!docsOpen)showDestination({...destination(where),due})
   render()
  }
 }
@@ -727,7 +760,110 @@ $('linkForm').onsubmit=e=>{
  editor.setSelection(index+label.length,0,'silent')
  editor.format('link',false,'silent')
 }
-let editor
+let editor,sheet
+// Keep the grid in a zero-length operation so legacy readers still see the rich text.
+function documentOps(){
+ const ops=editor.getContents().ops
+ if(sheet)ops.push({insert:'',sheet})
+ return ops
+}
+function loadSheet(value){
+ sheet=null
+ if(value.startsWith(richPrefix)){
+  try{
+   const data=JSON.parse(value.slice(richPrefix.length)).find(op=>op.sheet)?.sheet
+   if(data&&Number.isInteger(data.rows)&&data.rows>0&&data.rows<=200&&
+      Number.isInteger(data.cols)&&data.cols>0&&data.cols<=26&&data.cells)sheet=data
+  }catch{}
+ }
+ drawSheet()
+}
+function cellValue(key,path=new Set(),memo=new Map()){
+ if(memo.has(key))return memo.get(key)
+ if(path.has(key)||path.size>50)return '#CYCLE!'
+ const raw=String(sheet.cells[key]??'')
+ if(!raw.startsWith('='))return raw
+ const formula=raw.toUpperCase().replaceAll(' ','')
+ const sum=/^=SUM\(([A-Z])(\d+):([A-Z])(\d+)\)$/.exec(formula)
+ const calc=/^=([A-Z]\d+|-?\d+(?:\.\d+)?)([+*/-])([A-Z]\d+|-?\d+(?:\.\d+)?)$/.exec(formula)
+ path.add(key)
+ const number=term=>Number(/^[A-Z]/.test(term)?cellValue(term,new Set(path),memo):term)
+ let value=NaN
+ if(sum&&+sum[2]>=1&&+sum[4]<=sheet.rows&&+sum[2]<=+sum[4]&&sum[1]<=sum[3]){
+  value=0
+  for(let c=sum[1].charCodeAt(0);c<=sum[3].charCodeAt(0);c++)
+   for(let r=+sum[2];r<=+sum[4];r++)value+=number(String.fromCharCode(c)+r)
+ }else if(calc){
+  const x=number(calc[1]),y=number(calc[3])
+  value={'+':x+y,'-':x-y,'*':x*y,'/':x/y}[calc[2]]
+ }
+ const result=Number.isFinite(value)?String(+value.toPrecision(12)):'#ERROR!'
+ memo.set(key,result)
+ return result
+}
+function drawSheet(){
+ const panel=$('sheet')
+ panel.replaceChildren()
+ panel.hidden=!sheet
+ if(!sheet)return
+ const tools=document.createElement('div')
+ for(const [key,label,max] of [['rows','+ Row',200],['cols','+ Column',26]]){
+  const button=document.createElement('button')
+  button.textContent=label
+  button.disabled=sheet[key]>=max
+  button.onclick=()=>{sheet[key]++;drawSheet();documentChanged()}
+  tools.append(button)
+ }
+ const remove=document.createElement('button')
+ remove.textContent='Remove sheet'
+ remove.onclick=()=>{
+  if(!confirm('Remove the spreadsheet and its data from this document?'))return
+  sheet=null
+  drawSheet()
+  $('sheetButton').setAttribute('aria-pressed','false')
+  documentChanged()
+ }
+ tools.append(remove)
+ const hint=document.createElement('small')
+ hint.textContent='Try =SUM(A1:A5) or =A1*B1'
+ tools.append(hint)
+ const table=document.createElement('table')
+ const inputs=new Map()
+ function refresh(){
+  const memo=new Map()
+  for(const [key,input] of inputs)if(input!==document.activeElement)input.value=cellValue(key,new Set(),memo)
+ }
+ for(let r=0;r<=sheet.rows;r++){
+  const row=table.insertRow()
+  for(let c=0;c<=sheet.cols;c++){
+   const cell=row.insertCell()
+   const col=String.fromCharCode(64+c)
+   if(!r||!c){cell.textContent=r|| (c?col:'');continue}
+   const key=col+r
+   const input=document.createElement('input')
+   inputs.set(key,input)
+   input.setAttribute('aria-label',key)
+   input.onfocus=()=>{input.value=sheet.cells[key]||'';input.select()}
+   input.oninput=()=>{
+    sheet.cells[key]=input.value
+    refresh()
+    documentChanged()
+   }
+   input.onblur=()=>{input.value=cellValue(key)}
+   input.onkeydown=e=>{
+    if(e.key==='Enter'){
+     e.preventDefault()
+     const next=inputs.get(col+(r+1))
+     if(next)next.focus()
+     else input.blur()
+    }
+   }
+   cell.append(input)
+  }
+ }
+ refresh()
+ panel.append(tools,table)
+}
 function loadDocument(value){
  if(!editor){
   editor=new Quill('#editor',{
@@ -735,6 +871,20 @@ function loadDocument(value){
    modules:{toolbar:{handlers:{link:editLink},container:[[{header:[1,2,3,false]}],['bold','italic','underline','strike'],
     [{list:'ordered'},{list:'bullet'},'blockquote'],[{align:[]}],['link'],['clean']]}}
   })
+  const sheetButton=document.createElement('button')
+  sheetButton.type='button'
+  sheetButton.id='sheetButton'
+  sheetButton.textContent='Spreadsheet'
+  sheetButton.title='Add or show spreadsheet'
+  sheetButton.onclick=()=>{
+   if(!sheet){
+    sheet={rows:6,cols:5,cells:{}}
+    drawSheet()
+    documentChanged()
+   }else $('sheet').hidden=!$('sheet').hidden
+   sheetButton.setAttribute('aria-pressed',!$('sheet').hidden)
+  }
+  editor.getModule('toolbar').container.append(sheetButton)
   const linkButton=$('rich').querySelector('.ql-link')
   linkButton.title='Insert or edit link'
   linkButton.setAttribute('aria-label',linkButton.title)
@@ -749,6 +899,7 @@ function loadDocument(value){
   editor.root.setAttribute('aria-multiline','true')
   editor.on('text-change',(_delta,_old,source)=>{if(source==='user')documentChanged()})
  }
+ $('sheetButton').setAttribute('aria-pressed',!!sheet)
  editor.setContents(readDocument(value),'silent')
  linkAddresses()
  editor.history.clear()
@@ -889,6 +1040,7 @@ async function sync(){
   const current=new Map(items.map(x=>[x.id,JSON.stringify(x)]))
   if(latest.length!==items.length||latest.some(x=>current.get(x.id)!==JSON.stringify(x))){
    items=latest
+   if(docsOpen&&!hasProject()){docsOpen=false;page=0;rememberView()}
    if(docsOpen&&activeDoc){
     const updated=documents().find(x=>x.id===activeDoc.id)
     if(!updated)showDocument(documents()[0])
